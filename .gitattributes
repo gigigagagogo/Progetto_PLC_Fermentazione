@@ -1,0 +1,4 @@
+*.scl text eol=crlf
+*.zap16 binary
+*.ap16 binary
+*.docx binary
