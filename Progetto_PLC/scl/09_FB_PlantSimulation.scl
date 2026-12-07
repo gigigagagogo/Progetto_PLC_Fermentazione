@@ -1,7 +1,143 @@
 ﻿FUNCTION_BLOCK "FB_PlantSimulation"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
+   VAR_INPUT 
+      T_Ambiente : Real := 22.0;
+      TempoCiclo_s : Real := 0.1;
+      TimeScale : Real := 100.0;
+      ValvolaCaricoAperta : Bool;
+      ValvolaScaricoAperta : Bool;
+      PompaGlicoleAccesa : Bool;
+      ValvolaGlicole_pct : Real;
+      T_GlicoleMandata : Real := -2.0;
+      LievitoInoculato : Bool;
+      CaloreDistribuito : Real := 0.0;
+      ValvolaSfiatoAperta : Bool;
+      MoltiplicatoreCO2 : Real := 1.0;
+      Reset : Bool;
+   END_VAR
+
+   VAR_OUTPUT 
+      T_Mosto : Real;
+      Livello_pct : Real;
+      T_Glicole : Real;
+      Densita : Real;
+      P_Tino : Real;
+   END_VAR
+
+   VAR 
+      Initialized : Bool;
+      memT_Mosto : Real;
+      memLivello : Real;
+      memT_Glicole : Real;
+      memDensita : Real;
+      memP_Tino : Real;
+   END_VAR
+
+   VAR_TEMP 
+      deltaTemp : Real;
+      StepTime : Real;
+      EffettoGlicole : Real;
+      AttivitaLievito : Real;
+      DeltaPressione : Real;
+   END_VAR
+
+   VAR CONSTANT 
+      K_AMBIENTE : Real := 0.0005;
+      VEL_CARICO : Real := 0.05;
+      K_GLICOLE : Real := 0.004;
+      LIV_MAX : Real := 80.0;
+      DENSITA_INIZIO : Real := 1.05;
+      DENSITA_FINE : Real := 1.01;
+      DURATA_FERM_s : Real := 43200.0;
+      K_CALORE_LIEVITO : Real := 0.004;
+      K_CO2 : Real := 0.0003;
+      K_SFIATO : Real := 0.01;
+   END_VAR
+
 
 BEGIN
-
+	IF NOT #Initialized OR #Reset THEN
+	    #memT_Mosto := 20.0;
+	    #memLivello := 0.0;
+	    #memT_Glicole := #T_GlicoleMandata;
+	    #memDensita := #DENSITA_INIZIO;
+	    #memP_Tino := 0.0;
+	    #Initialized := TRUE;
+	END_IF;
+	
+	// Scalatura del tempo reale in quello simulato
+	#StepTime := LIMIT(MN := 0.0, IN := #TempoCiclo_s * #TimeScale, MX := 60.0);
+	
+	
+	// Livello nel tino
+	IF #ValvolaCaricoAperta THEN
+	    #memLivello := #memLivello +
+	    #VEL_CARICO * #StepTime;
+	END_IF;
+	
+	IF #ValvolaScaricoAperta THEN
+	    #memLivello := #memLivello -
+	    #VEL_CARICO * #StepTime;
+	END_IF;
+	
+	#memLivello := LIMIT(MN := 0.0, IN := #memLivello, MX := #LIV_MAX);
+	
+	IF #memLivello <= 0.0 THEN
+	    #memDensita := #DENSITA_INIZIO;
+	    #memP_Tino := 0.0;
+	END_IF;
+	
+	// Lievito: mangia lo zucchero, la densità scende
+	IF #LievitoInoculato AND (#memLivello > 0.0) THEN
+	    // attività = zucchero rimasto: 1 all'inizio, 0 quando è finito
+	    #AttivitaLievito := LIMIT(MN := 0.0,
+	                              IN := (#memDensita - #DENSITA_FINE) /
+	                              (#DENSITA_INIZIO - #DENSITA_FINE),
+	                              MX := 1.0);
+	    // la densità scende verso quella finale, sempre più piano
+	    #memDensita := #memDensita -
+	    (#memDensita - #DENSITA_FINE) *
+	    #StepTime / #DURATA_FERM_s;
+	ELSE
+	    #AttivitaLievito := 0.0;
+	END_IF;
+	
+	// Glicole nel tino
+	IF #PompaGlicoleAccesa THEN
+	    // arriva glicole fresco: si avvicina alla temperatura di mandata
+	    #memT_Glicole := #memT_Glicole +
+	    (#T_GlicoleMandata - #memT_Glicole) *
+	    MIN(IN1 := #StepTime / 30.0, IN2 := 1.0);
+	    #EffettoGlicole := LIMIT(MN := 0.0, IN := #ValvolaGlicole_pct / 100.0, MX := 1.0);
+	ELSE
+	    // pompa ferma: il glicole si scalda verso il mosto e non raffredda
+	    #memT_Glicole := #memT_Glicole + (#memT_Mosto - #memT_Glicole) *
+	    MIN(IN1 := #StepTime / 60.0, IN2 := 1.0);
+	    #EffettoGlicole := 0.0;
+	END_IF;
+	
+	
+	// Temperatura del mosto
+	#deltaTemp := - #K_GLICOLE * #EffettoGlicole *
+	(#memT_Mosto - #memT_Glicole) -
+	#K_AMBIENTE * (#memT_Mosto - #T_Ambiente) +
+	#K_CALORE_LIEVITO * #AttivitaLievito +
+	#CaloreDistribuito;
+	#memT_Mosto := #memT_Mosto + #deltaTemp * #StepTime;
+	
+	// ===== Pressione: la CO2 la fa salire, lo sfiato la fa scendere =====
+	#DeltaPressione := #K_CO2 * #MoltiplicatoreCO2 * #AttivitaLievito;
+	IF #ValvolaSfiatoAperta THEN
+	    #DeltaPressione := #DeltaPressione - #K_SFIATO * #memP_Tino;
+	END_IF;
+	#memP_Tino := MAX(IN1 := #memP_Tino + #DeltaPressione * #StepTime, IN2 := 0.0);   // mai sotto 0
+	
+	// Uscite
+	#T_Mosto := #memT_Mosto;
+	#Livello_pct := #memLivello;
+	#T_Glicole := #memT_Glicole;
+	#Densita := #memDensita;
+	#P_Tino := #memP_Tino;
 END_FUNCTION_BLOCK
+
