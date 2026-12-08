@@ -1,7 +1,57 @@
 ﻿FUNCTION_BLOCK "FB_PressureControl"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
+   VAR_INPUT 
+      P_Misurata : Real;
+      P_AperturaSfiato : Real := 0.3;
+      P_ChiusuraSfiato : Real := 0.2;
+      P_High : Real := 0.45;
+      P_HighHigh : Real := 0.6;
+      Isteresi : Real := 0.02;
+   END_VAR
+
+   VAR_OUTPUT 
+      ComandoSfiato : Bool;
+      PressioneHigh : Bool;
+      PressioneHighHigh : Bool;
+   END_VAR
+
+   VAR 
+      memSfiato : Bool;
+      memHigh : Bool;
+      memHighHigh : Bool;
+   END_VAR
+
 
 BEGIN
-
+	// Sfiato con isteresi
+	// sopra P_Apertura apre, sotto P_Chiusura chiude,
+	// in mezzo non cambia niente
+	IF #P_Misurata >= #P_AperturaSfiato THEN
+	    #memSfiato := TRUE;
+	ELSIF #P_Misurata <= #P_ChiusuraSfiato THEN
+	    #memSfiato := FALSE;
+	END_IF;
+	
+	// Soglia di pressione alta
+	
+	IF #P_Misurata >= #P_High THEN
+	    #memHigh := TRUE;
+	ELSIF #P_Misurata <= (#P_High - #Isteresi) THEN // si deve spegnere un po sotto la soglia di cui si è acceso
+	    #memHigh := FALSE;
+	END_IF;
+	
+	// Soglia di pressione alta alta
+	IF #P_Misurata >= #P_HighHigh THEN
+	    #memHighHigh := TRUE;
+	ELSIF #P_Misurata <= (#P_HighHigh - #Isteresi) THEN
+	    #memHighHigh := FALSE;
+	END_IF;
+	
+	// Uscite
+	#ComandoSfiato := #memSfiato OR #memHighHigh;
+	#PressioneHigh := #memHigh;
+	#PressioneHighHigh := #memHighHigh;
+	
 END_FUNCTION_BLOCK
+
