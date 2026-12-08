@@ -1,0 +1,256 @@
+﻿TYPE "typeRecipe"
+VERSION : 0.1
+   STRUCT
+      "Name" : String[20];
+      T_InoculoMin : Real;
+      T_InoculoMax : Real;
+      SP_Inoculo : Real;
+      Level_Min : Real;
+      SP_Ferm : Real;
+      Durata_Ferm : Real;
+      SP_Finale : Real;
+      Durata_Finale : Real;
+      RampaMax : Real;
+      Timeout_Carico : Real;
+   END_STRUCT;
+
+END_TYPE
+
+DATA_BLOCK "DB_Process"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR 
+      AI : Struct
+         T_Fermenter : Real;
+         P_Fermenter : Real;
+         Level : Real;
+      END_STRUCT;
+      DI : Struct
+         InoculoRichiesta : Bool;
+         Consenso_Serbatoio : Bool;
+         Consenso_Carico : Bool;
+         Consenso_Trasferimento : Bool;
+         CoolingPump_Fbk : Bool;
+         InletValve_Fbk : Bool;
+         VentValve_Fbk : Bool;
+      END_STRUCT;
+      AO : Struct
+         Valve_CoolingCmd : Real;
+      END_STRUCT;
+      DO : Struct
+         InletValveCmd : Bool;
+         VentValveCmd : Bool;
+         CoolingPumpCmd : Bool;
+         AlarmLamp : Bool;
+         AlarmHorn : Bool;
+      END_STRUCT;
+      Seq : Struct
+         BatchID : Int;
+         RecipeID : Int;
+         RecipeState : Int;
+         PhaseID : Int;
+         PhaseElapsedTime : Real;
+         BatchElapsedTime : Real;
+         PhaseProgress : Real;
+         ErrorCode : Int;
+         Mode : Int;
+      END_STRUCT;
+   END_VAR
+
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_Recipe"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR RETAIN
+      SelectedID : Int;
+      Recipes { S7_SetPoint := 'False'} : Array[0..1] of "typeRecipe";
+   END_VAR
+   VAR 
+      Active : "typeRecipe";
+   END_VAR
+
+
+BEGIN
+   Recipes[0]."Name" := 'ALE';
+   Recipes[0].T_InoculoMin := 18.0;
+   Recipes[0].T_InoculoMax := 22.0;
+   Recipes[0].SP_Inoculo := 20.0;
+   Recipes[0].Level_Min := 80.0;
+   Recipes[0].SP_Ferm := 20.0;
+   Recipes[0].Durata_Ferm := 345600.0;
+   Recipes[0].SP_Finale := 16.0;
+   Recipes[0].Durata_Finale := 86400.0;
+   Recipes[0].RampaMax := 1.0;
+   Recipes[0].Timeout_Carico := 14400.0;
+   Recipes[1]."Name" := 'LAGER';
+   Recipes[1].T_InoculoMin := 8.0;
+   Recipes[1].T_InoculoMax := 12.0;
+   Recipes[1].SP_Inoculo := 10.0;
+   Recipes[1].Level_Min := 80.0;
+   Recipes[1].SP_Ferm := 10.0;
+   Recipes[1].Durata_Ferm := 1209600.0;
+   Recipes[1].SP_Finale := 15.0;
+   Recipes[1].Durata_Finale := 172800.0;
+   Recipes[1].RampaMax := 1.0;
+   Recipes[1].Timeout_Carico := 14400.0;
+
+END_DATA_BLOCK
+
+FUNCTION_BLOCK "FB_FermentationSequence"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      Start : Bool;
+      AllarmeBloccante : Bool;
+      "dt" : Real;
+      ModoAuto : Bool;
+   END_VAR
+
+   VAR_OUTPUT 
+      ProcessReady : Bool;
+      PID_Enable : Bool;
+      SP_target : Real;
+      InoculoAbilitato : Bool;
+      NotReadyCode : Int;
+   END_VAR
+
+   VAR 
+      RecipeOk : Bool;
+      State : Int;
+      CaricoFatto : Bool;
+      InoculoEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+      InoculoRifiutato { S7_SetPoint := 'True'} : Bool;
+      StartEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+   END_VAR
+
+   VAR CONSTANT 
+      PH_STANDBY : Int := 0;
+      PH_CARICO : Int := 1;
+      PH_FERM : Int := 2;
+      PH_FINALE : Int := 3;
+      PH_FINE : Int := 4;
+      PH_ERRORE : Int := 5;
+   END_VAR
+
+
+BEGIN
+	// fronte di salita di START: un clic = un avvio
+	#StartEdge(CLK := #Start);
+	#InoculoEdge(CLK := "DB_Process".DI.InoculoRichiesta);
+	// cronometri
+	IF #State <> #PH_STANDBY AND #State <> #PH_ERRORE THEN
+	    "DB_Process".Seq.PhaseElapsedTime := "DB_Process".Seq.PhaseElapsedTime + #dt;
+	    "DB_Process".Seq.BatchElapsedTime := "DB_Process".Seq.BatchElapsedTime + #dt;
+	END_IF;
+	CASE #State OF
+	    #PH_STANDBY:  // controllo se tutto e' in regola per partire
+	        // --- 1. controllo ricetta ---
+	        #RecipeOk := FALSE;
+	        IF "DB_Recipe".SelectedID >= 0 AND "DB_Recipe".SelectedID <= 1 THEN
+	            #RecipeOk :=
+	            "DB_Recipe".Recipes["DB_Recipe".SelectedID].T_InoculoMin
+	            < "DB_Recipe".Recipes["DB_Recipe".SelectedID].T_InoculoMax
+	            AND "DB_Recipe".Recipes["DB_Recipe".SelectedID].Durata_Ferm > 0.0
+	            AND "DB_Recipe".Recipes["DB_Recipe".SelectedID].Durata_Finale > 0.0
+	            AND "DB_Recipe".Recipes["DB_Recipe".SelectedID].RampaMax > 0.0;
+	        END_IF;
+	        
+	        // Controllo consensi
+	        IF NOT #ModoAuto THEN
+	            #NotReadyCode := 1;                       // non in AUTO
+	        ELSIF #AllarmeBloccante THEN
+	            #NotReadyCode := 2;                       // allarme bloccante attivo
+	        ELSIF NOT "DB_Process".DI.Consenso_Serbatoio THEN
+	            #NotReadyCode := 3;                       // serbatoio non disponibile
+	        ELSIF NOT #RecipeOk THEN
+	            #NotReadyCode := 4;                       // ricetta non valida
+	        ELSE
+	            #NotReadyCode := 0;                       // tutto ok
+	        END_IF;
+	        #ProcessReady := (#NotReadyCode = 0);
+	        
+	        // stato di riposo 
+	        "DB_Process"."DO".InletValveCmd := FALSE;
+	        "DB_Process"."DO".CoolingPumpCmd := FALSE;    
+	        #PID_Enable := FALSE;                         
+	        #InoculoAbilitato := FALSE;
+	        
+	        IF #ProcessReady AND #StartEdge.Q THEN
+	            "DB_Recipe".Active := "DB_Recipe".Recipes["DB_Recipe".SelectedID];
+	            "DB_Process".Seq.RecipeID := "DB_Recipe".SelectedID;
+	            "DB_Process".Seq.RecipeState := 2;        // in esecuzione
+	            "DB_Process".Seq.BatchID := "DB_Process".Seq.BatchID + 1;
+	            "DB_Process".Seq.PhaseElapsedTime := 0.0;
+	            "DB_Process".Seq.BatchElapsedTime := 0.0;
+	            "DB_Process".Seq.ErrorCode := 0;          
+	            #CaricoFatto := FALSE;
+	            #InoculoRifiutato := FALSE;
+	            #State := #PH_CARICO;
+	        END_IF;
+	        
+	    #PH_CARICO:
+	        "DB_Process"."DO".CoolingPumpCmd := TRUE;
+	        #PID_Enable := TRUE;
+	        #SP_target := "DB_Recipe".Active.SP_Inoculo;
+	
+	        IF "DB_Process".AI.Level >= "DB_Recipe".Active.Level_Min THEN
+	            #CaricoFatto := TRUE;
+	        END_IF;
+	        
+	        IF #CaricoFatto THEN
+	            "DB_Process"."DO".InletValveCmd := FALSE;
+	        ELSE
+	            "DB_Process"."DO".InletValveCmd := TRUE;
+	        END_IF;
+	        
+	        #InoculoAbilitato := #CaricoFatto
+	        AND "DB_Process".AI.T_Fermenter >= "DB_Recipe".Active.T_InoculoMin
+	        AND "DB_Process".AI.T_Fermenter <= "DB_Recipe".Active.T_InoculoMax
+	        AND NOT #AllarmeBloccante;
+	        
+	        // guasti e timeout
+	        IF #AllarmeBloccante THEN
+	            "DB_Process".Seq.ErrorCode := 10;     // allarme bloccante durante il carico
+	            #State := #PH_ERRORE;
+	        ELSIF "DB_Process".Seq.PhaseElapsedTime > "DB_Recipe".Active.Timeout_Carico THEN
+	            "DB_Process".Seq.ErrorCode := 11;     // timeout
+	            #State := #PH_ERRORE;
+	        ELSIF #InoculoEdge.Q THEN                
+	            IF #InoculoAbilitato THEN
+	                // caso A: condizioni ok, parte la fermentazione
+	                "DB_Process"."DO".InletValveCmd := FALSE;
+	                "DB_Process".Seq.PhaseElapsedTime := 0.0;
+	                #InoculoRifiutato := FALSE;
+	                #InoculoAbilitato := FALSE;
+	                #State := #PH_FERM;
+	            ELSE
+	                // caso B: condizioni non ok, comando ignorato, si resta in CARICO
+	                #InoculoRifiutato := TRUE;
+	            END_IF;
+	        END_IF;
+	        
+	        ;
+	    #PH_FERM:
+	        ;
+	    #PH_FINALE:
+	        ;
+	    #PH_FINE:
+	        ;
+	    #PH_ERRORE:
+	        "DB_Process"."DO".InletValveCmd := FALSE;
+	        #InoculoAbilitato := FALSE;
+	        ;
+	    ELSE
+	        #State := #PH_ERRORE;                         // valore non previsto
+	END_CASE;
+	
+	// Aggiornamento fase corrente
+	"DB_Process".Seq.PhaseID := #State;
+END_FUNCTION_BLOCK
+
