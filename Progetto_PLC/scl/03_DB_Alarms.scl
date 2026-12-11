@@ -2,8 +2,15 @@
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
 NON_RETAIN
-   VAR 
+   VAR RETAIN
+      Registro { S7_SetPoint := 'False'} : Array[0..49] of "typeEvento";
+      Indice { S7_SetPoint := 'True'} : Int;
+      NumeroEventi : DInt;
+      UltimoEvento { S7_SetPoint := 'False'} : "typeEvento";
    END_VAR
 
+
 BEGIN
+
 END_DATA_BLOCK
+

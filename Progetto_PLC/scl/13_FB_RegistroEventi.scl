@@ -1,0 +1,93 @@
+﻿FUNCTION_BLOCK "FB_RegistroEventi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      AL_Scostamento : Bool;
+      AL_Sensore : Bool;
+      AL_TempFuoriLimite : Bool;
+      AL_PressioneHigh : Bool;
+      AL_PressioneHighHigh : Bool;
+      AL_PompaGlicole : Bool;
+      AL_ValvolaCarico : Bool;
+      AL_ValvolaSfiato : Bool;
+      AL_SensorePressione : Bool;
+      Riconosci : Bool;
+      CodiceAllarme : Int;
+      T_Mosto : Real;
+      P_Tino : Real;
+      Setpoint : Real;
+      BatchID : Int;
+      PhaseID : Int;
+   END_VAR
+
+   VAR 
+      memPrecedente : Array[1..9] of Bool;
+      fronteRiconosci {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+   END_VAR
+
+   VAR_TEMP 
+      Allarmi : Array[1..9] of Bool;
+      i : Int;
+      Tipo : Int;
+   END_VAR
+
+
+BEGIN
+	// raccolgo gli allarmi in un array
+	// La posizione nell'array = codice allarme di FB_Alarms
+	#Allarmi[1] := #AL_Scostamento;
+	#Allarmi[2] := #AL_Sensore;
+	#Allarmi[3] := #AL_TempFuoriLimite;
+	#Allarmi[4] := #AL_PressioneHigh;
+	#Allarmi[5] := #AL_PressioneHighHigh;
+	#Allarmi[6] := #AL_PompaGlicole;
+	#Allarmi[7] := #AL_ValvolaCarico;
+	#Allarmi[8] := #AL_ValvolaSfiato;
+	#Allarmi[9] := #AL_SensorePressione;
+	
+	
+	// Per ogni allarme confronto "adesso" con "ciclo prima":
+	//   spento -> acceso = scattato (1)
+	//   acceso -> spento = resettato (3)
+	FOR #i := 1 TO 9 DO
+	    #Tipo := 0;    // 0 = niente di nuovo
+	    
+	    IF #Allarmi[#i] AND NOT #memPrecedente[#i] THEN
+	        #Tipo := 1;                     // scattato
+	    ELSIF NOT #Allarmi[#i] AND #memPrecedente[#i] THEN
+	        #Tipo := 3;                     // resettato
+	    END_IF;
+	    
+	    // Se è cambiato qualcosa, scrivo una riga nel registro
+	    IF #Tipo <> 0 THEN
+	        "FC_ScriviEvento"(CodiceAllarme := #i,
+	                          TipoEvento := #Tipo,
+	                          T_Mosto := #T_Mosto,
+	                          P_Tino := #P_Tino,
+	                          Setpoint := #Setpoint,
+	                          BatchID := #BatchID,
+	                          PhaseID := #PhaseID);
+	    END_IF;
+	    
+	    // Ricordo com'è adesso, per il confronto del prossimo ciclo
+	    #memPrecedente[#i] := #Allarmi[#i];
+	END_FOR;
+	
+	
+	// Il pulsante Riconosci non cambia gli allarmi, quindi lo registro dal fronte.
+	// Registro solo se c'è davvero un allarme da riconoscere.
+	#fronteRiconosci(CLK := #Riconosci);
+	
+	IF #fronteRiconosci.Q AND #CodiceAllarme <> 0 THEN
+	    "FC_ScriviEvento"(CodiceAllarme := #CodiceAllarme,
+	                      TipoEvento := 2,          // riconosciuto
+	                      T_Mosto := #T_Mosto,
+	                      P_Tino := #P_Tino,
+	                      Setpoint := #Setpoint,
+	                      BatchID := #BatchID,
+	                      PhaseID := #PhaseID);
+	END_IF;
+	
+	
+END_FUNCTION_BLOCK
+

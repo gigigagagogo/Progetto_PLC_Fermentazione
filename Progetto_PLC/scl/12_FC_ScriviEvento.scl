@@ -1,0 +1,54 @@
+﻿FUNCTION "FC_ScriviEvento" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      CodiceAllarme : Int;
+      TipoEvento : Int;
+      T_Mosto : Real;
+      P_Tino : Real;
+      Setpoint : Real;
+      BatchID : Int;
+      PhaseID : Int;
+   END_VAR
+
+   VAR_TEMP 
+      Riga : "typeEvento";
+      EsitoOrologio : Int;
+   END_VAR
+
+
+BEGIN
+	// Scrive una riga nel registro eventi di DB_Alarms 
+	
+	// leggo data e ora locali
+	#EsitoOrologio := RD_LOC_T(OUT => #Riga.DataOra);
+	
+	// riempio la riga con i dati ricevuti
+	#Riga.CodiceAllarme := #CodiceAllarme;
+	#Riga.TipoEvento := #TipoEvento;
+	#Riga.T_Mosto := #T_Mosto;
+	#Riga.P_Tino := #P_Tino;
+	#Riga.Setpoint := #Setpoint;
+	#Riga.BatchID := #BatchID;
+	#Riga.PhaseID := #PhaseID;
+	
+	// se indice fuori dall'array -> riparto da 0
+	IF "DB_Alarms".Indice < 0 OR "DB_Alarms".Indice > 49 THEN
+	    "DB_Alarms".Indice := 0;
+	END_IF;
+	
+	// scrivo la riga nel registro
+	"DB_Alarms".Registro["DB_Alarms".Indice] := #Riga;
+	"DB_Alarms".UltimoEvento := #Riga;
+	
+	"DB_Alarms".NumeroEventi := "DB_Alarms".Indice + 1;
+	
+	"DB_Alarms".Indice := "DB_Alarms".Indice + 1;
+	IF "DB_Alarms".Indice > 49 THEN
+	    "DB_Alarms".Indice := 0;
+	END_IF;
+	
+	
+	
+END_FUNCTION
+

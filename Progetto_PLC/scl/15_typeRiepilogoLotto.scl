@@ -1,0 +1,18 @@
+﻿TYPE "typeRiepilogoLotto"
+VERSION : 0.1
+   STRUCT
+      BatchID : Int;
+      RecipeID : Int;
+      Inizio {InstructionName := 'DTL'; LibVersion := '1.0'} : DTL;
+      Fine {InstructionName := 'DTL'; LibVersion := '1.0'} : DTL;
+      Durata_h : Real;
+      T_Min : Real;
+      T_Max : Real;
+      T_Media : Real;
+      P_Max : Real;
+      NumeroAllarmi : Int;
+      NumeroCampioni : Int;
+   END_STRUCT;
+
+END_TYPE
+

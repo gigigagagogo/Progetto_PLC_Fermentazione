@@ -1,0 +1,166 @@
+﻿FUNCTION_BLOCK "FB_DatiLotto"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      LottoInCorso : Bool;
+      BatchID : Int;
+      RecipeID : Int;
+      T_Mosto : Real;
+      P_tino : Real;
+      Setpoint : Real;
+      PhaseID : Int;
+      IntervalloCampionamento_min : Real := 60.0;
+      TempoCampionamento_s : Real := 0.1;
+      ScalaTempo : Real := 100.0;
+      AllarmeAttivo : Bool;
+      MisuraT_NonValida : Bool;
+      MisuraP_NonValida : Bool;
+   END_VAR
+
+   VAR 
+      fronteInizio {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      fronteFine {InstructionName := 'F_TRIG'; LibVersion := '1.0'} : F_TRIG;
+      memTempoLotto_s { S7_SetPoint := 'True'} : Real;
+      memTempoDaUltimoCampione_s : Real;
+      memNumeroValoriT : DInt;
+      fronteAllarme {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+   END_VAR
+
+   VAR_TEMP 
+      EsitoOrologio : Int;
+      "dt" : Real;
+      Campione : "typeCampione";
+   END_VAR
+
+
+BEGIN
+	// tempo di processo
+	#dt := #TempoCampionamento_s * #ScalaTempo;
+	
+	#fronteInizio(CLK := #LottoInCorso);
+	#fronteFine(CLK := #LottoInCorso);
+	
+	"DB_Lotto".LottoInCorso := #LottoInCorso;
+	
+	// inizio lotto
+	IF #fronteInizio.Q THEN
+	    "DB_Lotto".Corrente.BatchID := #BatchID;
+	    "DB_Lotto".Corrente.RecipeID := #RecipeID;
+	    #EsitoOrologio := RD_LOC_T(OUT => "DB_Lotto".Corrente.Inizio);
+	    "DB_Lotto".Corrente.Durata_h := 0.0;
+	    "DB_Lotto".Corrente.T_Min := #T_Mosto;
+	    "DB_Lotto".Corrente.T_Max := #T_Mosto;
+	    "DB_Lotto".Corrente.T_Media := #T_Mosto;
+	    "DB_Lotto".Corrente.P_Max := #P_tino;
+	    "DB_Lotto".Corrente.NumeroAllarmi := 0;
+	    "DB_Lotto".Corrente.NumeroCampioni := 0;
+	    "DB_Lotto".IndiceCampione := 0;
+	    #memTempoLotto_s := 0.0;
+	    #memTempoDaUltimoCampione_s := #IntervalloCampionamento_min * 60.0;
+	    #memNumeroValoriT := 1;
+	    
+	    // registro l'evento di nizio lotto (10) nel registro eventi
+	    "FC_ScriviEvento"(CodiceAllarme := 0,
+	                      TipoEvento := 10,
+	                      T_Mosto := #T_Mosto,
+	                      P_Tino := #P_tino,
+	                      Setpoint := #Setpoint,
+	                      BatchID := #BatchID,
+	                      PhaseID := #PhaseID);
+	END_IF;
+	
+	
+	// campionamento
+	IF #LottoInCorso THEN
+	    
+	    // È ora di prendere un campione? (intervallo 0 = campionamento spento)
+	    IF #IntervalloCampionamento_min > 0.0
+	        AND #memTempoDaUltimoCampione_s >= #IntervalloCampionamento_min * 60.0 THEN
+	        
+	        // Tolgo l'intervallo invece di azzerare: così non accumulo ritardi
+	        #memTempoDaUltimoCampione_s := #memTempoDaUltimoCampione_s
+	        - #IntervalloCampionamento_min * 60.0;
+	        
+	        // Preparo il campione
+	        #EsitoOrologio := RD_LOC_T(OUT => #Campione.DataOra);
+	        #Campione.TempoLotto_h := #memTempoLotto_s / 3600.0;
+	        #Campione.T_Mosto := #T_Mosto;
+	        #Campione.P_Tino := #P_tino;
+	        #Campione.Setpoint := #Setpoint;
+	        #Campione.PhaseID := #PhaseID;
+	        
+	        // Protezione: indice dentro l'array (0..199)
+	        IF "DB_Lotto".IndiceCampione < 0 OR "DB_Lotto".IndiceCampione > 199 THEN
+	            "DB_Lotto".IndiceCampione := 0;
+	        END_IF;
+	        
+	        // Scrivo il campione e sposto l'indice (circolare)
+	        "DB_Lotto".Campioni["DB_Lotto".IndiceCampione] := #Campione;
+	        "DB_Lotto".IndiceCampione := "DB_Lotto".IndiceCampione + 1;
+	        IF "DB_Lotto".IndiceCampione > 199 THEN
+	            "DB_Lotto".IndiceCampione := 0;
+	        END_IF;
+	        
+	        "DB_Lotto".Corrente.NumeroCampioni := "DB_Lotto".Corrente.NumeroCampioni + 1;
+	    END_IF;
+	    
+	    // Faccio avanzare i due cronometri e aggiorno la durata del lotto
+	    #memTempoLotto_s := #memTempoLotto_s + #dt;
+	    #memTempoDaUltimoCampione_s := #memTempoDaUltimoCampione_s + #dt;
+	    "DB_Lotto".Corrente.Durata_h := #memTempoLotto_s / 3600.0;
+	END_IF;
+	
+	
+	// statistiche del lotto
+	// Il fronte va chiamato in ogni ciclo, anche fuori dal lotto,
+	// così ricorda sempre lo stato precedente
+	#fronteAllarme(CLK := #AllarmeAttivo);
+	
+	IF #LottoInCorso THEN
+	    
+	    // Temperatura: minima, massima e media (solo con misura valida)
+	    IF NOT #MisuraT_NonValida THEN
+	        IF #T_Mosto < "DB_Lotto".Corrente.T_Min THEN
+	            "DB_Lotto".Corrente.T_Min := #T_Mosto;
+	        END_IF;
+	        IF #T_Mosto > "DB_Lotto".Corrente.T_Max THEN
+	            "DB_Lotto".Corrente.T_Max := #T_Mosto;
+	        END_IF;
+	        
+	        // Media incrementale
+	        #memNumeroValoriT := #memNumeroValoriT + 1;
+	        "DB_Lotto".Corrente.T_Media := "DB_Lotto".Corrente.T_Media
+	        + (#T_Mosto - "DB_Lotto".Corrente.T_Media) / DINT_TO_REAL(#memNumeroValoriT);
+	    END_IF;
+	    
+	    // Pressione massima (solo con misura valida)
+	    IF NOT #MisuraP_NonValida AND #P_tino > "DB_Lotto".Corrente.P_Max THEN
+	        "DB_Lotto".Corrente.P_Max := #P_tino;
+	    END_IF;
+	    
+	    // Conto gli episodi di allarme (quando compare almeno un allarme)
+	    IF #fronteAllarme.Q THEN
+	        "DB_Lotto".Corrente.NumeroAllarmi := "DB_Lotto".Corrente.NumeroAllarmi + 1;
+	    END_IF;
+	END_IF;
+	
+	
+	
+	// fine lotto
+	IF #fronteFine.Q THEN
+	    #EsitoOrologio := RD_LOC_T(OUT => "DB_Lotto".Corrente.Fine);
+	    "DB_Lotto".UltimoLotto := "DB_Lotto".Corrente;
+	    
+	    // Registro l'evento "fine lotto" (11) nel registro eventi
+	    "FC_ScriviEvento"(CodiceAllarme := 0,
+	                      TipoEvento := 11,
+	                      T_Mosto := #T_Mosto,
+	                      P_Tino := #P_tino,
+	                      Setpoint := #Setpoint,
+	                      BatchID := "DB_Lotto".Corrente.BatchID,
+	                      PhaseID := #PhaseID);
+	END_IF;
+	    
+	
+END_FUNCTION_BLOCK
+

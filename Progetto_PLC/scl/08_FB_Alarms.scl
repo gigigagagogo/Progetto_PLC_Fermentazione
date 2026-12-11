@@ -1,7 +1,289 @@
 ﻿FUNCTION_BLOCK "FB_Alarms"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
+   VAR_INPUT 
+      T_Mosto : Real;
+      SP_Temperatura : Real;
+      ControlloScostamento : Bool;
+      ScostamentoMax : Real := 2.0;
+      RitardoTemperatura : Time := T#30s;
+      T_MaxAssoluta : Real := 30.0;
+      T_MinAssoluta : Real := 0.0;
+      T_SensoreMin : Real := -20.0;
+      T_SensoreMax : Real := 100.0;
+      RitardoLimite : Time := T#10s;
+      RitardoSensore : Time := T#2s;
+      PressioneHigh : Bool;
+      PressioneHighHigh : Bool;
+      ComandoPompaGlicole : Bool;
+      ConfermaPompaGlicole : Bool;
+      ComandoValvolaCarico : Bool;
+      ConfermaValvolaCarico : Bool;
+      ComandoValvolaSfiato : Bool;
+      ConfermaValvolaSfiato : Bool;
+      RitardoConferma : Time := T#5s;
+      Riconosci : Bool;
+      Reset : Bool;
+      P_Tino : Real;
+      P_SensoreMin : Real := -0.5;
+      P_SensoreMax : Real := 3.0;
+      RitardoPressione : Time := T#60s;
+   END_VAR
+
+   VAR_OUTPUT 
+      AL_Scostamento : Bool;
+      AL_TempFuoriLimite : Bool;
+      AL_Sensore : Bool;
+      AL_PressioneHigh : Bool;
+      AL_PressioneHighHigh : Bool;
+      AL_PompaGlicole : Bool;
+      AL_ValvolaCarico : Bool;
+      AL_ValvolaSfiato : Bool;
+      AllarmeBloccante : Bool;
+      AllarmeAttivo : Bool;
+      Lampada : Bool;
+      Sirena : Bool;
+      CodiceAllarme : Int;
+      AL_sensorePressione : Bool;
+   END_VAR
+
+   VAR 
+      tonScostamento {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memScostamento { S7_SetPoint := 'True'} : Bool;
+      memNuovoAllarme : Bool;
+      tonSensore {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memSensore { S7_SetPoint := 'True'} : Bool;
+      tonTempLimite {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memTempLimite { S7_SetPoint := 'True'} : Bool;
+      memPressioneHigh : Bool;
+      memPressioneHighHigh : Bool;
+      tonPompaGlicole {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memPompaGlicole { S7_SetPoint := 'True'} : Bool;
+      tonValvolaCarico {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      tonValvolaSfiato {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      memValvolaCarico { S7_SetPoint := 'True'} : Bool;
+      memValvolaSfiato : Bool;
+      fronteRiconosci {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      fronteReset {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+      tonLampeggio {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      memLampeggio { S7_SetPoint := 'True'} : Bool;
+      tonSensorePressione {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memSensorePressione { S7_SetPoint := 'True'} : Bool;
+      tonPressioneHigh {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+   END_VAR
+
+   VAR_TEMP 
+      SensoreGuasto : Bool;
+      CiSonoBloccanti : Bool;
+      CiSonoAvvisi : Bool;
+      SensorePressioneGuasto : Bool;
+   END_VAR
+
 
 BEGIN
-
+	// Riconosci e reset   
+	#fronteRiconosci(CLK := #Riconosci);
+	#fronteReset(CLK := #Reset);
+	
+	// se l'operatore vede gli allarmi allora spengo la sirena (allarmi rimangono accesi)
+	IF #fronteRiconosci.Q THEN
+	    #memNuovoAllarme := FALSE;
+	END_IF;
+	
+	// cancello solo gli allarmi la cui causa è sparita
+	IF #fronteReset.Q THEN
+	    #memNuovoAllarme := FALSE;   // il Reset vale anche come Riconosci
+	    
+	    IF NOT #tonScostamento.Q THEN
+	        #memScostamento := FALSE;
+	    END_IF;
+	    IF NOT #tonSensore.Q THEN
+	        #memSensore := FALSE;
+	    END_IF;
+	    IF NOT #tonTempLimite.Q THEN
+	        #memTempLimite := FALSE;
+	    END_IF;
+	    IF NOT #tonSensorePressione.Q THEN
+	        #memSensorePressione := FALSE;
+	    END_IF;
+	    IF NOT #tonPressioneHigh.Q THEN          
+	        #memPressioneHigh := FALSE;
+	    END_IF;
+	    IF NOT #PressioneHighHigh THEN
+	        #memPressioneHighHigh := FALSE;
+	    END_IF;
+	    IF NOT #tonPompaGlicole.Q THEN
+	        #memPompaGlicole := FALSE;
+	    END_IF;
+	    IF NOT #tonValvolaCarico.Q THEN
+	        #memValvolaCarico := FALSE;
+	    END_IF;
+	    IF NOT #tonValvolaSfiato.Q THEN
+	        #memValvolaSfiato := FALSE;
+	    END_IF;
+	END_IF;
+	
+	
+	
+	// Scostamento dal setpoint
+	// Uso il TON per controllare se il mosto resta troppo lontano dal setpoint
+	#tonScostamento(IN := #ControlloScostamento
+	                AND ABS(#T_Mosto - #SP_Temperatura) >
+	                #ScostamentoMax,
+	                PT := #RitardoTemperatura);
+	
+	// Controllo il risultato del TON, se il tempo è scaduto
+	// e l'allarme non era già acceso, lo accendo e lo memorizzo
+	IF #tonScostamento.Q AND NOT #memScostamento THEN
+	    #memScostamento := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	// Calcolo se la misura è impossibile (fuori dal campo del sensore)
+	#SensoreGuasto := #T_Mosto < #T_SensoreMin OR #T_Mosto > #T_SensoreMax;
+	
+	// Uso il TON per ignorare i disturbi di un istante:
+	// Q diventa TRUE solo se la misura resta impossibile per tutto RitardoSensore.
+	#tonSensore(IN := #SensoreGuasto,
+	            PT := #RitardoSensore);
+	
+	// controllo il risultato del TON: se è scaduto, accendo e memorizzo l'allarme
+	IF #tonSensore.Q AND NOT #memSensore THEN
+	    #memSensore := TRUE;         // allarme memorizzato
+	    #memNuovoAllarme := TRUE;    // segnalo un allarme nuovo
+	END_IF;
+	
+	
+	// Uso il TON per controllare se il mosto è davvero troppo caldo o freddo
+	// Controllo sempre attivo, in tutte le fasi: è sicurezza del lotto.
+	#tonTempLimite(IN := NOT #SensoreGuasto
+	               AND (#T_Mosto > #T_MaxAssoluta OR #T_Mosto < #T_MinAssoluta),
+	               PT := #RitardoLimite);
+	
+	// Nell'IF controllo il risultato del TON: se è scaduto, accendo e memorizzo l'allarme
+	IF #tonTempLimite.Q AND NOT #memTempLimite THEN
+	    #memTempLimite := TRUE;      // allarme memorizzato
+	    #memNuovoAllarme := TRUE;    // segnalo un allarme nuovo
+	END_IF;
+	
+	// Sensore pressione guasto
+	#SensorePressioneGuasto := #P_Tino < #P_SensoreMin OR #P_Tino > #P_SensoreMax;
+	
+	#tonSensorePressione(IN := #SensorePressioneGuasto,
+	                     PT := #RitardoSensore);
+	
+	IF #tonSensorePressione.Q AND NOT #memSensorePressione THEN
+	    #memSensorePressione := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	
+	// Pressione alta
+	#tonPressioneHigh(IN := #PressioneHigh AND NOT #SensorePressioneGuasto,
+	                  PT := #RitardoPressione);
+	
+	IF #tonPressioneHigh.Q AND NOT #memPressioneHigh THEN
+	    #memPressioneHigh := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	// Pressione alta alta
+	// Ignorata se il sensore di pressione è guasto (misura non vera).
+	IF #PressioneHighHigh AND NOT #SensorePressioneGuasto
+	    AND NOT #memPressioneHighHigh THEN
+	    #memPressioneHighHigh := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	
+	// Pompa Glicole
+	// Uso il TON per dare tempo alla pompa di partire o fermarsi
+	#tonPompaGlicole(IN := #ComandoPompaGlicole XOR #ConfermaPompaGlicole,
+	                 PT := #RitardoConferma);
+	
+	IF #tonPompaGlicole.Q AND NOT #memPompaGlicole THEN
+	    #memPompaGlicole := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	// Valvola Carico
+	#tonValvolaCarico(IN := #ComandoValvolaCarico XOR #ConfermaValvolaCarico,
+	                  PT := #RitardoConferma);
+	
+	IF #tonValvolaCarico.Q AND NOT #memValvolaCarico THEN
+	    #memValvolaCarico := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	// Valvola Sfiato
+	#tonValvolaSfiato(IN := #ComandoValvolaSfiato XOR #ConfermaValvolaSfiato,
+	                  PT := #RitardoConferma);
+	
+	IF #tonValvolaSfiato.Q AND NOT #memValvolaSfiato THEN
+	    #memValvolaSfiato := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	// uscite
+	#AL_Scostamento := #memScostamento;
+	#AL_Sensore := #memSensore;
+	#AL_sensorePressione := #memSensorePressione;
+	#AL_TempFuoriLimite := #memTempLimite;
+	#AL_PressioneHigh := #memPressioneHigh;
+	#AL_PressioneHighHigh := #memPressioneHighHigh;
+	#AL_PompaGlicole := #memPompaGlicole;
+	#AL_ValvolaCarico := #memValvolaCarico;
+	#AL_ValvolaSfiato := #memValvolaSfiato;
+	
+	
+	// Raggruppo gli allarmi in bloccanti (fermano la sequenza) e avvisi
+	#CiSonoBloccanti := #memSensore OR #memSensorePressione OR #memTempLimite OR #memPressioneHighHigh
+	OR #memPompaGlicole OR #memValvolaSfiato;
+	#CiSonoAvvisi := #memScostamento OR #memPressioneHigh OR #memValvolaCarico;
+	
+	#AllarmeBloccante := #CiSonoBloccanti;                  
+	#AllarmeAttivo := #CiSonoBloccanti OR #CiSonoAvvisi;    
+	
+	
+	// Codice allarme: mostro il più grave.
+	// IF/ELSIF si ferma al primo vero -> in cima i più pericolosi.
+	IF #memPressioneHighHigh THEN
+	    #CodiceAllarme := 5;
+	ELSIF #memValvolaSfiato THEN
+	    #CodiceAllarme := 8;
+	ELSIF #memTempLimite THEN
+	    #CodiceAllarme := 3;
+	ELSIF #memSensore THEN
+	    #CodiceAllarme := 2;
+	ELSIF #memSensorePressione THEN
+	    #CodiceAllarme := 9;
+	ELSIF #memPompaGlicole THEN
+	    #CodiceAllarme := 6;
+	ELSIF #memPressioneHigh THEN
+	    #CodiceAllarme := 4;
+	ELSIF #memScostamento THEN
+	    #CodiceAllarme := 1;
+	ELSIF #memValvolaCarico THEN
+	    #CodiceAllarme := 7;
+	ELSE
+	    #CodiceAllarme := 0;        // nessun allarme
+	END_IF;
+	
+	
+	// Lampeggio: TON che si riavvia da solo ogni 500 ms,
+	// a ogni scatto inverto memLampeggio (acceso/spento)
+	#tonLampeggio(IN := NOT #tonLampeggio.Q,
+	              PT := T#500ms);
+	IF #tonLampeggio.Q THEN
+	    #memLampeggio := NOT #memLampeggio;
+	END_IF;
+	
+	// Lampada: spenta se non ci sono allarmi,
+	// lampeggia se c'è un allarme non ancora visto, fissa se già riconosciuto
+	#Lampada := #AllarmeAttivo AND (#memLampeggio OR NOT #memNuovoAllarme);
+	
+	// Sirena: suona finché c'è un allarme non ancora visto
+	#Sirena := #AllarmeAttivo AND #memNuovoAllarme;
+	
 END_FUNCTION_BLOCK
+

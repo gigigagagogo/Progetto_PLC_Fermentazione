@@ -1,7 +1,173 @@
 ﻿FUNCTION_BLOCK "FB_TemperaturePID"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
+   VAR_INPUT 
+      Abilita : Bool;
+      T_Misurata : Real;
+      Setpoint : Real;
+      Kp : Real := 20.0;
+      Ti_s : Real := 600.0;
+      TempoCampionamento_s : Real := 0.1;
+      ScalaTempo : Real := 100.0;
+      Td_s : Real := 0.0;
+      Manuale : Bool;
+      ValoreManuale_pct : Real;
+      RampaMax_CxOra : Real := 1.0;
+      MisuraNonValida : Bool;
+      T_Emergenza : Real := 30.0;
+      IsteresiEmergenza : Real := 1.0;
+      ComandoPompaManuale : Bool;
+   END_VAR
+
+   VAR_OUTPUT 
+      UscitaValvola_pct : Real;
+      Errore : Real;
+      InSaturazione : Bool;
+      SetPointAttuale : Real;
+      ComandoPompa : Bool;
+      EmergenzaRaffreddamento : Bool;
+      ControlloSospeso : Bool;
+   END_VAR
+
+   VAR 
+      memIntegrale : Real;
+      memT_Precedente : Real;
+      memTermineD : Real;
+      memUscitaManuale : Real;
+      memValoreManualePrecedente : Real;
+      memSetpointRampa : Real;
+      memEmergenza : Bool;
+   END_VAR
+
+   VAR_TEMP 
+      ErroreAttuale : Real;
+      TermineP : Real;
+      UscitaCalcolata : Real;
+      "dt" : Real;
+      IntegraleProva : Real;
+      UscitaProva : Real;
+      TermineD_Grezzo : Real;
+      PassoMax : Real;
+   END_VAR
+
+   VAR CONSTANT 
+      N_FILTRO : Real := 10.0;
+   END_VAR
+
 
 BEGIN
-
+	// tempo di campionamento
+	#dt := #TempoCampionamento_s * #ScalaTempo;
+	
+	// rampa sul setpoint
+	// il setpoint interno insegue quello della sequenza
+	IF NOT #Abilita THEN
+	    #memSetpointRampa := #T_Misurata;
+	ELSIF #RampaMax_CxOra <= 0.0 THEN
+	    #memSetpointRampa := #Setpoint;
+	ELSE
+	    #PassoMax := #RampaMax_CxOra / 3600.0 * #dt; // C/h -> C/s
+	    #memSetpointRampa := #memSetpointRampa +
+	    LIMIT(MN := - #PassoMax, IN := #Setpoint - #memSetpointRampa, MX := #PassoMax);
+	END_IF;
+	
+	
+	// PID ad azione inversa (raffreddamento):
+	// mosto più caldo del setpoint -> errore positivo -> apro il glicole
+	#ErroreAttuale := #T_Misurata - #memSetpointRampa;
+	
+	
+	// termine p
+	// Più sono lontano dal setpoint, più apro (Kp = % per ogni °C)
+	#TermineP := #Kp * #ErroreAttuale;
+	
+	// termine d
+	// controllo deltatemperatura e anticipo le correzioni
+	// (spento anche con misura non valida: la velocità sarebbe falsa)
+	IF NOT #Abilita OR #MisuraNonValida OR #Td_s <= 0.0 OR #dt <= 0.0 THEN
+	    #memTermineD := 0.0;
+	ELSE
+	    #TermineD_Grezzo := #Kp * #Td_s * (#T_Misurata - #memT_Precedente) / #dt;
+	    #memTermineD := #memTermineD + #dt / (#Td_s / #N_FILTRO + #dt) *
+	    (#TermineD_Grezzo - #memTermineD); // filtro per togliere i disturbi
+	END_IF;
+	
+	#memT_Precedente := #T_Misurata;
+	
+	// Manuale & Automatico passaggio senza salti tra le due modalità
+	// (con sensore guasto il PID si congela: stessa logica del manuale)
+	IF #Manuale OR #MisuraNonValida THEN
+	    // solo in MAN l'operatore può cambiare il valore
+	    IF #Manuale AND #ValoreManuale_pct <> #memValoreManualePrecedente THEN
+	        #memUscitaManuale := LIMIT(MN := 0.0, IN := #ValoreManuale_pct, MX := 100.0);
+	    END_IF;
+	    #UscitaCalcolata := #memUscitaManuale;
+	    #memIntegrale := #memUscitaManuale - #TermineP - #memTermineD;
+	ELSE
+	    // auto
+	    IF NOT #Abilita OR #Ti_s <= 0.0 THEN
+	        #memIntegrale := 0.0;   // PID spento o integrale disattivato
+	    ELSE
+	        #IntegraleProva := #memIntegrale + (#Kp / #Ti_s) * #ErroreAttuale * #dt;
+	        #UscitaProva := #TermineP + #IntegraleProva + #memTermineD;
+	        
+	        // Anti-windup: se la valvola limite -> non integro
+	        IF NOT ((#UscitaProva > 100.0 AND #ErroreAttuale > 0.0)
+	            OR (#UscitaProva < 0.0 AND #ErroreAttuale < 0.0)) THEN
+	            #memIntegrale := #IntegraleProva;
+	        END_IF;
+	    END_IF;
+	    
+	    // uscita
+	    #UscitaCalcolata := #TermineP + #memIntegrale + #memTermineD;
+	    
+	    // Se il PID non è abilitato valvola chiusa
+	    IF NOT #Abilita THEN
+	        #UscitaCalcolata := 0.0;
+	    END_IF;
+	    
+	    // ricordo l'ultima uscita buona (per passare in MAN o congelare senza salti)
+	    #memUscitaManuale := LIMIT(MN := 0.0, IN := #UscitaCalcolata, MX := 100.0);
+	END_IF;
+	
+	// ricordo il valore manuale per vedere se l'operatore lo cambia
+	#memValoreManualePrecedente := #ValoreManuale_pct;
+	
+	
+	// raffreddamento di emergenza (Temperature High-High)
+	// mosto caldissimo -> valvola al 100% in qualunque modo (anche MAN)
+	// isteresi: si accende sopra T_Emergenza, si spegne sotto T_Emergenza - Isteresi
+	// non si attiva con misura non valida (non è sicuro fidarsi del valore)
+	IF #MisuraNonValida THEN
+	    #memEmergenza := FALSE;
+	ELSIF #T_Misurata > #T_Emergenza THEN
+	    #memEmergenza := TRUE;
+	ELSIF #T_Misurata < #T_Emergenza - #IsteresiEmergenza THEN
+	    #memEmergenza := FALSE;
+	END_IF;
+	
+	IF #memEmergenza THEN
+	    #UscitaCalcolata := 100.0;   // massima richiesta di raffreddamento
+	END_IF;
+	
+	
+	// pompa glicole ON/OFF
+	// priorità: emergenza > manuale > automatico
+	IF #memEmergenza THEN
+	    #ComandoPompa := TRUE;
+	ELSIF #Manuale THEN
+	    #ComandoPompa := #ComandoPompaManuale;
+	ELSE
+	    #ComandoPompa := #Abilita;
+	END_IF;
+	
+	// USCITE
+	// Limito l'uscita al campo della valvola: 0-100%
+	#UscitaValvola_pct := LIMIT(MN := 0.0, IN := #UscitaCalcolata, MX := 100.0);
+	#InSaturazione := NOT #Manuale AND #Abilita AND (#UscitaCalcolata >= 100.0 OR #UscitaCalcolata <= 0.0);
+	#Errore := #ErroreAttuale;
+	#SetPointAttuale := #memSetpointRampa;
+	#EmergenzaRaffreddamento := #memEmergenza;
+	#ControlloSospeso := #MisuraNonValida AND NOT #Manuale;
 END_FUNCTION_BLOCK
+

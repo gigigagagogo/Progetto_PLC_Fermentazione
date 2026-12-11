@@ -1,0 +1,15 @@
+﻿TYPE "typeEvento"
+VERSION : 0.1
+   STRUCT
+      DataOra {InstructionName := 'DTL'; LibVersion := '1.0'} : DTL;
+      CodiceAllarme : Int;
+      TipoEvento : Int;   // 1 = scattato, 2 = riconosciuto, 3 = resettato, 10 = inizio lotto, 11 = fine lotto, 12 = cambio fase
+      T_Mosto : Real;
+      P_Tino : Real;
+      Setpoint : Real;
+      BatchID : Int;
+      PhaseID : Int;
+   END_STRUCT;
+
+END_TYPE
+

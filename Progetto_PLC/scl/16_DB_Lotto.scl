@@ -1,0 +1,19 @@
+﻿DATA_BLOCK "DB_Lotto"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR RETAIN
+      LottoInCorso : Bool;
+      Corrente { S7_SetPoint := 'False'} : "typeRiepilogoLotto";
+      UltimoLotto : "typeRiepilogoLotto";
+      Campioni : Array[0..199] of "typeCampione";
+   END_VAR
+   VAR 
+      IndiceCampione { S7_SetPoint := 'True'} : Int;
+   END_VAR
+
+
+BEGIN
+
+END_DATA_BLOCK
+
