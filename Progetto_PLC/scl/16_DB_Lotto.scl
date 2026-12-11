@@ -7,8 +7,6 @@ NON_RETAIN
       Corrente { S7_SetPoint := 'False'} : "typeRiepilogoLotto";
       UltimoLotto : "typeRiepilogoLotto";
       Campioni : Array[0..199] of "typeCampione";
-   END_VAR
-   VAR 
       IndiceCampione { S7_SetPoint := 'True'} : Int;
    END_VAR
 
