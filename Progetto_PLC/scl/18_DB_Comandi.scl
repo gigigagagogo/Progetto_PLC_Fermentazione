@@ -1,0 +1,31 @@
+﻿DATA_BLOCK "DB_Comandi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR 
+      ScalaTempo : Real;
+      T_Ambiente : Real;
+      CaloreExtra : Real;
+      MoltiplicatoreCO2 : Real;
+      ResetImpianto : Bool;
+      GuastoPompa : Bool;
+      GuastoValvolaSfiato : Bool;
+      GuastoSensoreT : Bool;
+      ValoreGuastoT : Real;
+      GuastoSensoreP : Bool;
+      ValoreGuastoP : Real;
+      T_Sicurezza : Real;
+   END_VAR
+
+
+BEGIN
+   ScalaTempo := 100.0;
+   T_Ambiente := 22.0;
+   CaloreExtra := 0.0;
+   MoltiplicatoreCO2 := 1.0;
+   ValoreGuastoT := 150.0;
+   ValoreGuastoP := 5.0;
+   T_Sicurezza := 30.0;
+
+END_DATA_BLOCK
+

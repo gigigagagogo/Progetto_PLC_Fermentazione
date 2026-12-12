@@ -1,6 +1,158 @@
 ﻿ORGANIZATION_BLOCK "OB_Cyclic100ms"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
-BEGIN
 
+BEGIN
+	REGION 1. IMPIANTO SIMULATO
+	    // Fa la parte del mondo fisico: legge i comandi in DB_Process (DO/AO),
+	    // aggiorna il tino e scrive misure (AI) e conferme (DI) in DB_Process.
+	    // Il lato controllo NON legge mai il tino direttamente, solo DB_Process.
+	    
+	    // --- Il tino: riceve i comandi del ciclo prima (come un impianto vero) ---
+	    "Tino"(T_Ambiente := "DB_Comandi".T_Ambiente,
+	           TempoCiclo_s := 0.1,                         // periodo OB30
+	           TimeScale := "DB_Comandi".ScalaTempo,
+	           ValvolaCaricoAperta := "DB_Process"."DO".InletValveCmd,
+	           ValvolaScaricoAperta := "DB_Process"."DO".OutletValveCmd,
+	           PompaGlicoleAccesa := "DB_Process"."DO".CoolingPumpCmd
+	           AND NOT "DB_Comandi".GuastoPompa,      // guasto: la pompa non gira
+	           ValvolaGlicole_pct := "DB_Process".AO.Valve_CoolingCmd,
+	           LievitoInoculato := "Sequenza".LievitoInoculato,   // il lievito è nel tino
+	           CaloreDistribuito := "DB_Comandi".CaloreExtra,    // perturbazione (test T2)
+	           ValvolaSfiatoAperta := "DB_Process"."DO".VentValveCmd
+	           AND NOT "DB_Comandi".GuastoValvolaSfiato, // guasto: sfiato bloccato chiuso
+	           MoltiplicatoreCO2 := "DB_Comandi".MoltiplicatoreCO2,           // test T3
+	           Reset := "DB_Comandi".ResetImpianto);
+	    
+	    // --- Sensori: le misure del tino vanno negli ingressi analogici ---
+	    // Con il guasto attivo il sensore legge il valore di prova invece di quello vero
+	    IF "DB_Comandi".GuastoSensoreT THEN
+	        "DB_Process".AI.T_Fermenter := "DB_Comandi".ValoreGuastoT;
+	    ELSE
+	        "DB_Process".AI.T_Fermenter := "Tino".T_Mosto;
+	    END_IF;
+	    
+	    IF "DB_Comandi".GuastoSensoreP THEN
+	        "DB_Process".AI.P_Fermenter := "DB_Comandi".ValoreGuastoP;
+	    ELSE
+	        "DB_Process".AI.P_Fermenter := "Tino".P_Tino;
+	    END_IF;
+	    
+	    "DB_Process".AI.Level := "Tino".Livello_pct;
+	    
+	    // --- Conferme degli attuatori: conferma = comando, salvo guasto ---
+	    // (nella realtà sono i contatti di ritorno di pompa e valvole)
+	    "DB_Process".DI.CoolingPump_Fbk := "DB_Process"."DO".CoolingPumpCmd
+	    AND NOT "DB_Comandi".GuastoPompa;
+	    "DB_Process".DI.InletValve_Fbk := "DB_Process"."DO".InletValveCmd;
+	    "DB_Process".DI.VentValve_Fbk := "DB_Process"."DO".VentValveCmd
+	    AND NOT "DB_Comandi".GuastoValvolaSfiato;
+	END_REGION
+	
+	
+	REGION 2. CONTROLLO
+	    // Il controllo legge solo DB_Process (AI, DI, Cmd, Man) e le uscite
+	    // degli altri blocchi; scrive i comandi in DB_Process (DO, AO).
+	    // Ordine: chi produce un dato prima di chi lo usa. Dove c'è un "cerchio"
+	    // (es. sequenza <-> allarmi) si usa il valore del ciclo prima (100 ms).
+	    
+	    // --- 2.1 Sequenza: fasi del lotto, PID_Enable, setpoint, richieste valvole ---
+	    "Sequenza"(Start := "DB_Process".Cmd.Start,
+	               AllarmeBloccante := "Allarmi".AllarmeBloccante,          // ciclo prima
+	               "dt" := 0.1 * "DB_Comandi".ScalaTempo,       // s di processo
+	               Reset := "DB_Process".Cmd.Reset,
+	               Stop := "Modi".Stop,                         // ciclo prima
+	               ModoAuto := "Modi".ModoAuto);                    // ciclo prima
+	    
+	    // --- 2.2 PID temperatura: comanda valvola e pompa del glicole ---
+	    "PID_Temperatura"(Abilita := "Sequenza".PID_Enable,
+	                      T_Misurata := "DB_Process".AI.T_Fermenter,
+	                      Setpoint := "Sequenza".SP_target,
+	                      ScalaTempo := "DB_Comandi".ScalaTempo,
+	                      Manuale := "Modi".Manuale,                    // ciclo prima
+	                      ValoreManuale_pct := "DB_Process".Man.CoolingValve_pct,
+	                      RampaMax_CxOra := "DB_Recipe".Active.RampaMax,       // dalla ricetta (°C/h)
+	                      MisuraNonValida := "Allarmi".AL_Sensore,              // ciclo prima
+	                      T_Emergenza := "DB_Comandi".T_Sicurezza,
+	                      ComandoPompaManuale := "DB_Process".Man.CoolingPump);
+	    
+	    // Il PID è l'unico a comandare il glicole
+	    "DB_Process".AO.Valve_CoolingCmd := "PID_Temperatura".UscitaValvola_pct;
+	    "DB_Process"."DO".CoolingPumpCmd := "PID_Temperatura".ComandoPompa;
+	    
+	    // --- 2.3 Controllo pressione: richiesta di sfiato e soglie ---
+	    // Non scrive la valvola: la richiesta (ComandoSfiato) va a FB_Modes
+	    "Pressione"(P_Misurata := "DB_Process".AI.P_Fermenter);
+	    
+	    // --- 2.4 Modi AUTO/MAN/STOP: unico a scrivere carico, scarico e sfiato ---
+	    // AUTO: ascolta sequenza e pressione; MAN: l'operatore (DB_Process.Man);
+	    // STOP: niente prodotto in movimento. Interblocchi attivi in ogni modo.
+	    "Modi"(ReqAuto := "DB_Process".Cmd.ReqAuto,
+	           ReqMan := "DB_Process".Cmd.ReqMan,
+	           ReqStop := "DB_Process".Cmd.ReqStop,
+	           Req_InletValve := "Sequenza".Req_InletValve,
+	           Req_OutletValve := "Sequenza".Req_OutletValve,
+	           Auto_VentValve := "Pressione".ComandoSfiato,
+	           PressioneHighHigh := "Pressione".PressioneHighHigh);
+	    
+	    // --- 2.5 Allarmi: guarda tutto, gestisce ACK/Reset, lampada e sirena ---
+	    "Allarmi"(T_Mosto := "DB_Process".AI.T_Fermenter,
+	              SP_Temperatura := "PID_Temperatura".SetPointAttuale,   // setpoint a rampa, non SP_target
+	              ControlloScostamento := "Sequenza".PID_Enable
+	              AND NOT "Modi".Manuale,            // in MAN il PID non regola
+	              T_MaxAssoluta := "DB_Comandi".T_Sicurezza,          // stesso valore del PID
+	              PressioneHigh := "Pressione".PressioneHigh,
+	              PressioneHighHigh := "Pressione".PressioneHighHigh,
+	              ComandoPompaGlicole := "DB_Process"."DO".CoolingPumpCmd,
+	              ConfermaPompaGlicole := "DB_Process".DI.CoolingPump_Fbk,
+	              ComandoValvolaCarico := "DB_Process"."DO".InletValveCmd,
+	              ConfermaValvolaCarico := "DB_Process".DI.InletValve_Fbk,
+	              ComandoValvolaSfiato := "DB_Process"."DO".VentValveCmd,
+	              ConfermaValvolaSfiato := "DB_Process".DI.VentValve_Fbk,
+	              Riconosci := "DB_Process".Cmd.Ack,
+	              Reset := "DB_Process".Cmd.Reset,
+	              P_Tino := "DB_Process".AI.P_Fermenter);
+	    
+	    // Lampada e sirena sul quadro
+	    "DB_Process"."DO".AlarmLamp := "Allarmi".Lampada;
+	    "DB_Process"."DO".AlarmHorn := "Allarmi".Sirena;
+	    
+	    // --- 2.6 Registro eventi: scrive nel diario cosa è cambiato ---
+	    "RegistroEventi"(AL_Scostamento := "Allarmi".AL_Scostamento,
+	                     AL_Sensore := "Allarmi".AL_Sensore,
+	                     AL_TempFuoriLimite := "Allarmi".AL_TempFuoriLimite,
+	                     AL_PressioneHigh := "Allarmi".AL_PressioneHigh,
+	                     AL_PressioneHighHigh := "Allarmi".AL_PressioneHighHigh,
+	                     AL_PompaGlicole := "Allarmi".AL_PompaGlicole,
+	                     AL_ValvolaCarico := "Allarmi".AL_ValvolaCarico,
+	                     AL_ValvolaSfiato := "Allarmi".AL_ValvolaSfiato,
+	                     AL_SensorePressione := "Allarmi".AL_sensorePressione,
+	                     Riconosci := "DB_Process".Cmd.Ack,          // stesso pulsante degli allarmi
+	                     CodiceAllarme := "Allarmi".CodiceAllarme,
+	                     T_Mosto := "DB_Process".AI.T_Fermenter,
+	                     P_Tino := "DB_Process".AI.P_Fermenter,
+	                     Setpoint := "PID_Temperatura".SetPointAttuale,
+	                     BatchID := "DB_Process".Seq.BatchID,
+	                     PhaseID := "DB_Process".Seq.PhaseID);
+	    
+	    // --- 2.7 Dati del lotto: campioni T/P, statistiche, verbale, eventi 10/11/12 ---
+	    "DatiLotto"(LottoInCorso := "Sequenza".LottoInCorso,
+	                BatchID := "DB_Process".Seq.BatchID,
+	                RecipeID := "DB_Process".Seq.RecipeID,
+	                T_Mosto := "DB_Process".AI.T_Fermenter,
+	                P_tino := "DB_Process".AI.P_Fermenter,
+	                Setpoint := "PID_Temperatura".SetPointAttuale,
+	                PhaseID := "DB_Process".Seq.PhaseID,
+	                ScalaTempo := "DB_Comandi".ScalaTempo,          // stesso tempo di processo
+	                AllarmeAttivo := "Allarmi".AllarmeAttivo,
+	                MisuraT_NonValida := "Allarmi".AL_Sensore,
+	                MisuraP_NonValida := "Allarmi".AL_sensorePressione);
+	END_REGION
+	
+	
+	
+	
+	
+	
 END_ORGANIZATION_BLOCK
+

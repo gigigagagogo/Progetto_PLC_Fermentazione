@@ -1,0 +1,87 @@
+﻿DATA_BLOCK "Tino"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_PlantSimulation"
+
+BEGIN
+
+END_DATA_BLOCK
+
+
+DATA_BLOCK "Sequenza"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_FermentationSequence"
+
+BEGIN
+
+END_DATA_BLOCK
+
+
+DATA_BLOCK "PID_Temperatura"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_TemperaturePID"
+
+BEGIN
+
+END_DATA_BLOCK
+
+
+DATA_BLOCK "Pressione"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_PressureControl"
+
+BEGIN
+
+END_DATA_BLOCK
+
+
+DATA_BLOCK "Modi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_Modes"
+
+BEGIN
+
+END_DATA_BLOCK
+
+
+DATA_BLOCK "Allarmi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_Alarms"
+
+BEGIN
+
+END_DATA_BLOCK
+
+
+DATA_BLOCK "RegistroEventi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_RegistroEventi"
+
+BEGIN
+
+END_DATA_BLOCK
+
+
+DATA_BLOCK "DatiLotto"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_DatiLotto"
+
+BEGIN
+
+END_DATA_BLOCK
+

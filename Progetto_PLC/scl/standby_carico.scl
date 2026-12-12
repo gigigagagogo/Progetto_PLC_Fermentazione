@@ -154,7 +154,7 @@ VERSION : 0.1
       MODE_AUTO : Int := 1;
       MODE_MAN : Int := 2;
       MODE_STOP : Int := 3;
-      LIV_ALTO : Real := 95.0;
+      LIV_ALTO : Real := 80.0;
    END_VAR
 
 
