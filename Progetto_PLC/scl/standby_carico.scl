@@ -43,6 +43,7 @@ NON_RETAIN
          VentValveCmd : Bool;
          CoolingPumpCmd : Bool;
          AlarmLamp : Bool;
+         OutletValveCmd : Bool;
          AlarmHorn : Bool;
       END_STRUCT;
       Seq : Struct
@@ -109,6 +110,7 @@ VERSION : 0.1
       Start : Bool;
       AllarmeBloccante : Bool;
       "dt" : Real;
+      Reset : Bool;
       ModoAuto : Bool;
    END_VAR
 
@@ -117,6 +119,8 @@ VERSION : 0.1
       PID_Enable : Bool;
       SP_target : Real;
       InoculoAbilitato : Bool;
+      ProcessoCompletato : Bool;
+      DisponibileTrasferimento : Bool;
       NotReadyCode : Int;
    END_VAR
 
@@ -126,6 +130,7 @@ VERSION : 0.1
       CaricoFatto : Bool;
       InoculoEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
       InoculoRifiutato { S7_SetPoint := 'True'} : Bool;
+      ResetEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
       StartEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
    END_VAR
 
@@ -135,6 +140,7 @@ VERSION : 0.1
       PH_FERM : Int := 2;
       PH_FINALE : Int := 3;
       PH_FINE : Int := 4;
+      LIV_VUOTO : Real := 1.0;
       PH_ERRORE : Int := 5;
    END_VAR
 
@@ -143,6 +149,10 @@ BEGIN
 	// fronte di salita di START: un clic = un avvio
 	#StartEdge(CLK := #Start);
 	#InoculoEdge(CLK := "DB_Process".DI.InoculoRichiesta);
+	#ResetEdge(CLK := #Reset);
+	
+	#NotReadyCode := 0;
+	#ProcessReady := FALSE;
 	// cronometri
 	IF #State <> #PH_STANDBY AND #State <> #PH_ERRORE THEN
 	    "DB_Process".Seq.PhaseElapsedTime := "DB_Process".Seq.PhaseElapsedTime + #dt;
@@ -180,6 +190,10 @@ BEGIN
 	        "DB_Process"."DO".CoolingPumpCmd := FALSE;    
 	        #PID_Enable := FALSE;                         
 	        #InoculoAbilitato := FALSE;
+	        "DB_Process"."DO".OutletValveCmd := FALSE;
+	        #ProcessoCompletato := FALSE;
+	        #DisponibileTrasferimento := FALSE;
+	        
 	        
 	        IF #ProcessReady AND #StartEdge.Q THEN
 	            "DB_Recipe".Active := "DB_Recipe".Recipes["DB_Recipe".SelectedID];
@@ -241,10 +255,32 @@ BEGIN
 	    #PH_FINALE:
 	        ;
 	    #PH_FINE:
+	        #PID_Enable := TRUE;
+	        #SP_target := "DB_Recipe".Active.SP_Finale;
+	        #DisponibileTrasferimento := TRUE;
+	        #ProcessoCompletato := TRUE;
+	        "DB_Process"."DO".OutletValveCmd := "DB_Process".DI.Consenso_Trasferimento AND "DB_Process".AI.Level > #LIV_VUOTO;
+	        
+	        IF "DB_Process".AI.Level <= #LIV_VUOTO THEN
+	            "DB_Process"."DO".OutletValveCmd := FALSE;
+	            #DisponibileTrasferimento := FALSE;
+	            #ProcessoCompletato := FALSE;
+	            #State := #PH_STANDBY;
+	            "DB_Process".Seq.RecipeState := 3;
+	        END_IF;
 	        ;
 	    #PH_ERRORE:
 	        "DB_Process"."DO".InletValveCmd := FALSE;
 	        #InoculoAbilitato := FALSE;
+	        "DB_Process"."DO".OutletValveCmd := FALSE;
+	        #ProcessoCompletato := FALSE;
+	        #DisponibileTrasferimento := FALSE;
+	        #PID_Enable := TRUE;
+	        
+	        IF #ResetEdge.Q AND NOT #AllarmeBloccante THEN
+	            #State := #PH_STANDBY;
+	        END_IF;
+	        
 	        ;
 	    ELSE
 	        #State := #PH_ERRORE;                         // valore non previsto
