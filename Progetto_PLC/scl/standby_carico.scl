@@ -196,13 +196,11 @@ BEGIN
 	        
 	        // stato di riposo 
 	        "DB_Process"."DO".InletValveCmd := FALSE;
-	        "DB_Process"."DO".CoolingPumpCmd := FALSE;    
 	        #PID_Enable := FALSE;                         
 	        #InoculoAbilitato := FALSE;
 	        "DB_Process"."DO".OutletValveCmd := FALSE;
 	        #ProcessoCompletato := FALSE;
 	        #DisponibileTrasferimento := FALSE;
-	        
 	        
 	        IF #ProcessReady AND #StartEdge.Q THEN
 	            "DB_Recipe".Active := "DB_Recipe".Recipes["DB_Recipe".SelectedID];
@@ -218,7 +216,6 @@ BEGIN
 	        END_IF;
 	        
 	    #PH_CARICO:
-	        "DB_Process"."DO".CoolingPumpCmd := TRUE;
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Inoculo;
 	
