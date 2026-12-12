@@ -24,6 +24,7 @@ VERSION : 0.1
       memTempoDaUltimoCampione_s : Real;
       memNumeroValoriT : DInt;
       fronteAllarme {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      memFasePrecedente { S7_SetPoint := 'True'} : Int;
    END_VAR
 
    VAR_TEMP 
@@ -69,6 +70,21 @@ BEGIN
 	                      PhaseID := #PhaseID);
 	END_IF;
 	
+	// cambio fase
+	// se durante il lotto la fase cambia, scrivo l'evento 12 nel registro
+	IF #LottoInCorso AND NOT #fronteInizio.Q
+	    AND #PhaseID <> #memFasePrecedente THEN
+	    "FC_ScriviEvento"(CodiceAllarme := 0,
+	                      TipoEvento := 12,          // cambio fase
+	                      T_Mosto := #T_Mosto,
+	                      P_Tino := #P_tino,
+	                      Setpoint := #Setpoint,
+	                      BatchID := "DB_Lotto".Corrente.BatchID,
+	                      PhaseID := #PhaseID);      // la fase NUOVA
+	END_IF;
+	
+	// Ricordo la fase per il confronto del prossimo ciclo (sempre)
+	#memFasePrecedente := #PhaseID;
 	
 	// campionamento
 	IF #LottoInCorso THEN
