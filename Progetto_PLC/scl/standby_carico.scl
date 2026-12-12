@@ -46,6 +46,21 @@ NON_RETAIN
          OutletValveCmd : Bool;
          AlarmHorn : Bool;
       END_STRUCT;
+      Cmd : Struct
+         Start : Bool;
+         Reset : Bool;
+         Ack : Bool;
+         ReqAuto : Bool;
+         ReqMan : Bool;
+         ReqStop : Bool;
+      END_STRUCT;
+      Man : Struct
+         InletValve : Bool;
+         OutletValve : Bool;
+         VentValve : Bool;
+         CoolingValve_pct : Bool;
+         CoolingPump : Bool;
+      END_STRUCT;
       Seq : Struct
          BatchID : Int;
          RecipeID : Int;
@@ -103,6 +118,110 @@ BEGIN
 
 END_DATA_BLOCK
 
+FUNCTION_BLOCK "FB_Modes"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      ReqAuto : Bool;
+      ReqMan : Bool;
+      ReqStop : Bool;
+      Req_InletValve : Bool;
+      Req_OutletValve : Bool;
+      Auto_VentValve : Bool;
+      PressioneHighHigh : Bool;
+   END_VAR
+
+   VAR_OUTPUT 
+      ModoAuto : Bool;
+      Manuale : Bool;
+      Stop : Bool;
+      Mode : Int;
+   END_VAR
+
+   VAR 
+      memMode : Int := 3;
+      AutoEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      ManEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+   END_VAR
+
+   VAR_TEMP 
+      Inlet : Bool;
+      Outlet : Bool;
+      Vent : Bool;
+   END_VAR
+
+   VAR CONSTANT 
+      MODE_AUTO : Int := 1;
+      MODE_MAN : Int := 2;
+      MODE_STOP : Int := 3;
+      LIV_ALTO : Real := 95.0;
+   END_VAR
+
+
+BEGIN
+	// ================= 1. GESTIONE MODALITA' =================
+	#AutoEdge(CLK := #ReqAuto);
+	#ManEdge(CLK := #ReqMan);
+	
+	// STOP ha la priorita' su tutto ed e' sempre accettato
+	IF #ReqStop THEN
+	    #memMode := #MODE_STOP;
+	ELSIF #AutoEdge.Q THEN
+	    #memMode := #MODE_AUTO;
+	ELSIF #ManEdge.Q THEN
+	    #memMode := #MODE_MAN;
+	END_IF;
+	
+	#Mode := #memMode;
+	#ModoAuto := (#memMode = #MODE_AUTO);
+	#Manuale := (#memMode = #MODE_MAN);
+	#Stop := (#memMode = #MODE_STOP);
+	"DB_Process".Seq.Mode := #memMode;
+	
+	// ================= 2. SCELTA DEI COMANDI =================
+	CASE #memMode OF
+	    #MODE_AUTO:                                   // comanda la sequenza
+	        #Inlet := #Req_InletValve;
+	        #Outlet := #Req_OutletValve;
+	        #Vent := #Auto_VentValve;
+	    #MODE_MAN:                                    // comanda l'operatore
+	        #Inlet := "DB_Process".Man.InletValve;
+	        #Outlet := "DB_Process".Man.OutletValve;
+	        #Vent := "DB_Process".Man.VentValve;
+	    ELSE                                          // STOP: niente prodotto in movimento
+	        #Inlet := FALSE;
+	        #Outlet := FALSE;
+	        #Vent := #Auto_VentValve;                 // la pressione resta gestita
+	END_CASE;
+	
+	// ================= 3. INTERBLOCCHI (in ogni modalita') =================
+	// serbatoio pieno: niente carico
+	IF "DB_Process".AI.Level >= #LIV_ALTO THEN
+	    #Inlet := FALSE;
+	END_IF;
+	
+	// carico e scarico insieme non hanno senso: chiudo entrambi
+	IF #Inlet AND #Outlet THEN
+	    #Inlet := FALSE;
+	    #Outlet := FALSE;
+	END_IF;
+	
+	// scarico solo se la destinazione e' pronta
+	IF NOT "DB_Process".DI.Consenso_Trasferimento THEN
+	    #Outlet := FALSE;
+	END_IF;
+	
+	// pressione alta-alta: sfiato forzato aperto
+	IF #PressioneHighHigh THEN
+	    #Vent := TRUE;
+	END_IF;
+	
+	// ================= 4. USCITE VERSO GLI ATTUATORI =================
+	"DB_Process"."DO".InletValveCmd := #Inlet;
+	"DB_Process"."DO".OutletValveCmd := #Outlet;
+	"DB_Process"."DO".VentValveCmd := #Vent;
+END_FUNCTION_BLOCK
+
 FUNCTION_BLOCK "FB_FermentationSequence"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
@@ -111,6 +230,7 @@ VERSION : 0.1
       AllarmeBloccante : Bool;
       "dt" : Real;
       Reset : Bool;
+      Stop : Bool;
       ModoAuto : Bool;
    END_VAR
 
@@ -122,7 +242,9 @@ VERSION : 0.1
       ProcessoCompletato : Bool;
       DisponibileTrasferimento : Bool;
       LievitoInoculato : Bool;
+      Req_InletValve : Bool;
       LottoInCorso : Bool;
+      Req_OutletValve : Bool;
       NotReadyCode : Int;
    END_VAR
 
@@ -162,11 +284,19 @@ BEGIN
 	
 	#NotReadyCode := 0;
 	#ProcessReady := FALSE;
-	// cronometri
-	IF #State <> #PH_STANDBY AND #State <> #PH_ERRORE THEN
+	
+	// cronometri: avanzano solo in AUTO (in MAN la sequenza e' congelata)
+	IF #ModoAuto AND #State <> #PH_STANDBY AND #State <> #PH_ERRORE THEN   // MODIFICA: aggiunto ModoAuto
 	    "DB_Process".Seq.PhaseElapsedTime := "DB_Process".Seq.PhaseElapsedTime + #dt;
 	    "DB_Process".Seq.BatchElapsedTime := "DB_Process".Seq.BatchElapsedTime + #dt;
 	END_IF;
+	
+	// MODIFICA: STOP dall'operatore, arresto controllato, il lotto si interrompe
+	IF #Stop AND #State <> #PH_STANDBY AND #State <> #PH_ERRORE THEN
+	    "DB_Process".Seq.ErrorCode := 99;            // arresto da operatore
+	    #State := #PH_ERRORE;
+	END_IF;
+	
 	CASE #State OF
 	    #PH_STANDBY:  // controllo se tutto e' in regola per partire
 	        // --- 1. controllo ricetta ---
@@ -194,11 +324,11 @@ BEGIN
 	        END_IF;
 	        #ProcessReady := (#NotReadyCode = 0);
 	        
-	        // stato di riposo 
-	        "DB_Process"."DO".InletValveCmd := FALSE;
-	        #PID_Enable := FALSE;                         
+	        // stato di riposo
+	        #Req_InletValve := FALSE;                     // MODIFICA
+	        #PID_Enable := FALSE;
 	        #InoculoAbilitato := FALSE;
-	        "DB_Process"."DO".OutletValveCmd := FALSE;
+	        #Req_OutletValve := FALSE;                    // MODIFICA
 	        #ProcessoCompletato := FALSE;
 	        #DisponibileTrasferimento := FALSE;
 	        
@@ -209,7 +339,7 @@ BEGIN
 	            "DB_Process".Seq.BatchID := "DB_Process".Seq.BatchID + 1;
 	            "DB_Process".Seq.PhaseElapsedTime := 0.0;
 	            "DB_Process".Seq.BatchElapsedTime := 0.0;
-	            "DB_Process".Seq.ErrorCode := 0;          
+	            "DB_Process".Seq.ErrorCode := 0;
 	            #CaricoFatto := FALSE;
 	            #InoculoRifiutato := FALSE;
 	            #State := #PH_CARICO;
@@ -218,21 +348,22 @@ BEGIN
 	    #PH_CARICO:
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Inoculo;
-	
+	        
 	        IF "DB_Process".AI.Level >= "DB_Recipe".Active.Level_Min THEN
 	            #CaricoFatto := TRUE;
 	        END_IF;
 	        
 	        IF #CaricoFatto THEN
-	            "DB_Process"."DO".InletValveCmd := FALSE;
+	            #Req_InletValve := FALSE;                 // MODIFICA
 	        ELSE
-	            "DB_Process"."DO".InletValveCmd := TRUE;
+	            #Req_InletValve := TRUE;                  // MODIFICA
 	        END_IF;
 	        
 	        #InoculoAbilitato := #CaricoFatto
 	        AND "DB_Process".AI.T_Fermenter >= "DB_Recipe".Active.T_InoculoMin
 	        AND "DB_Process".AI.T_Fermenter <= "DB_Recipe".Active.T_InoculoMax
-	        AND NOT #AllarmeBloccante;
+	        AND NOT #AllarmeBloccante
+	        AND #ModoAuto;                                // MODIFICA: in MAN niente inoculo
 	        
 	        // guasti e timeout
 	        IF #AllarmeBloccante THEN
@@ -241,10 +372,10 @@ BEGIN
 	        ELSIF "DB_Process".Seq.PhaseElapsedTime > "DB_Recipe".Active.Timeout_Carico THEN
 	            "DB_Process".Seq.ErrorCode := 11;     // timeout
 	            #State := #PH_ERRORE;
-	        ELSIF #InoculoEdge.Q THEN                
+	        ELSIF #InoculoEdge.Q THEN
 	            IF #InoculoAbilitato THEN
 	                // caso A: condizioni ok, parte la fermentazione
-	                "DB_Process"."DO".InletValveCmd := FALSE;
+	                #Req_InletValve := FALSE;             // MODIFICA
 	                "DB_Process".Seq.PhaseElapsedTime := 0.0;
 	                #InoculoRifiutato := FALSE;
 	                #InoculoAbilitato := FALSE;
@@ -256,7 +387,6 @@ BEGIN
 	            END_IF;
 	        END_IF;
 	        
-	        ;
 	    #PH_FERM:
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Ferm;
@@ -268,23 +398,19 @@ BEGIN
 	            #SetpointRaggiunto := FALSE;
 	            #State := #PH_FINALE;
 	        END_IF;
-	        ;
+	        
 	    #PH_FINALE:
-	
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Finale;
 	        
-	
 	        #TimeoutRampa := ABS("DB_Recipe".Active.SP_Finale - "DB_Recipe".Active.SP_Ferm)
 	        / "DB_Recipe".Active.RampaMax * 3600.0 * 2.0 + 3600.0;
-	        
 	        
 	        IF NOT #SetpointRaggiunto
 	            AND ABS("DB_Process".AI.T_Fermenter - "DB_Recipe".Active.SP_Finale) <= #TOLL_T THEN
 	            #SetpointRaggiunto := TRUE;
 	            "DB_Process".Seq.PhaseElapsedTime := 0.0;   // Durata_Finale conta da adesso
 	        END_IF;
-	        
 	        
 	        IF #AllarmeBloccante THEN
 	            "DB_Process".Seq.ErrorCode := 30;           // allarme bloccante in fase finale
@@ -298,25 +424,27 @@ BEGIN
 	            "DB_Process".Seq.PhaseElapsedTime := 0.0;
 	            #State := #PH_FINE;
 	        END_IF;
+	        
 	    #PH_FINE:
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Finale;
 	        #DisponibileTrasferimento := TRUE;
 	        #ProcessoCompletato := TRUE;
-	        "DB_Process"."DO".OutletValveCmd := "DB_Process".DI.Consenso_Trasferimento AND "DB_Process".AI.Level > #LIV_VUOTO;
+	        #Req_OutletValve := "DB_Process".DI.Consenso_Trasferimento
+	        AND "DB_Process".AI.Level > #LIV_VUOTO;   
 	        
 	        IF "DB_Process".AI.Level <= #LIV_VUOTO THEN
-	            "DB_Process"."DO".OutletValveCmd := FALSE;
+	            #Req_OutletValve := FALSE;               
 	            #DisponibileTrasferimento := FALSE;
 	            #ProcessoCompletato := FALSE;
 	            #State := #PH_STANDBY;
 	            "DB_Process".Seq.RecipeState := 3;
 	        END_IF;
-	        ;
+	        
 	    #PH_ERRORE:
-	        "DB_Process"."DO".InletValveCmd := FALSE;
+	        #Req_InletValve := FALSE;                     // MODIFICA
 	        #InoculoAbilitato := FALSE;
-	        "DB_Process"."DO".OutletValveCmd := FALSE;
+	        #Req_OutletValve := FALSE;                    // MODIFICA
 	        #ProcessoCompletato := FALSE;
 	        #DisponibileTrasferimento := FALSE;
 	        #PID_Enable := TRUE;
@@ -325,7 +453,6 @@ BEGIN
 	            #State := #PH_STANDBY;
 	        END_IF;
 	        
-	        ;
 	    ELSE
 	        #State := #PH_ERRORE;                         // valore non previsto
 	END_CASE;
