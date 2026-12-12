@@ -58,7 +58,7 @@ NON_RETAIN
          InletValve : Bool;
          OutletValve : Bool;
          VentValve : Bool;
-         CoolingValve_pct : Bool;
+         CoolingValve_pct : Real;
          CoolingPump : Bool;
       END_STRUCT;
       Seq : Struct
