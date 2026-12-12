@@ -121,6 +121,8 @@ VERSION : 0.1
       InoculoAbilitato : Bool;
       ProcessoCompletato : Bool;
       DisponibileTrasferimento : Bool;
+      LievitoInoculato : Bool;
+      LottoInCorso : Bool;
       NotReadyCode : Int;
    END_VAR
 
@@ -131,7 +133,13 @@ VERSION : 0.1
       InoculoEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
       InoculoRifiutato { S7_SetPoint := 'True'} : Bool;
       ResetEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      SetpointRaggiunto { S7_SetPoint := 'True'} : Bool;
+      memLievito : Bool;
       StartEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+   END_VAR
+
+   VAR_TEMP 
+      TimeoutRampa : Real;
    END_VAR
 
    VAR CONSTANT 
@@ -141,6 +149,7 @@ VERSION : 0.1
       PH_FINALE : Int := 3;
       PH_FINE : Int := 4;
       LIV_VUOTO : Real := 1.0;
+      TOLL_T : Real := 0.5;
       PH_ERRORE : Int := 5;
    END_VAR
 
@@ -242,6 +251,7 @@ BEGIN
 	                "DB_Process".Seq.PhaseElapsedTime := 0.0;
 	                #InoculoRifiutato := FALSE;
 	                #InoculoAbilitato := FALSE;
+	                #memLievito := TRUE;
 	                #State := #PH_FERM;
 	            ELSE
 	                // caso B: condizioni non ok, comando ignorato, si resta in CARICO
@@ -251,9 +261,46 @@ BEGIN
 	        
 	        ;
 	    #PH_FERM:
+	        #PID_Enable := TRUE;
+	        #SP_target := "DB_Recipe".Active.SP_Ferm;
+	        IF #AllarmeBloccante THEN
+	            "DB_Process".Seq.ErrorCode := 20;
+	            #State := #PH_ERRORE;
+	        ELSIF "DB_Process".Seq.PhaseElapsedTime >= "DB_Recipe".Active.Durata_Ferm THEN
+	            "DB_Process".Seq.PhaseElapsedTime := 0.0;
+	            #SetpointRaggiunto := FALSE;
+	            #State := #PH_FINALE;
+	        END_IF;
 	        ;
 	    #PH_FINALE:
-	        ;
+	
+	        #PID_Enable := TRUE;
+	        #SP_target := "DB_Recipe".Active.SP_Finale;
+	        
+	
+	        #TimeoutRampa := ABS("DB_Recipe".Active.SP_Finale - "DB_Recipe".Active.SP_Ferm)
+	        / "DB_Recipe".Active.RampaMax * 3600.0 * 2.0 + 3600.0;
+	        
+	        
+	        IF NOT #SetpointRaggiunto
+	            AND ABS("DB_Process".AI.T_Fermenter - "DB_Recipe".Active.SP_Finale) <= #TOLL_T THEN
+	            #SetpointRaggiunto := TRUE;
+	            "DB_Process".Seq.PhaseElapsedTime := 0.0;   // Durata_Finale conta da adesso
+	        END_IF;
+	        
+	        
+	        IF #AllarmeBloccante THEN
+	            "DB_Process".Seq.ErrorCode := 30;           // allarme bloccante in fase finale
+	            #State := #PH_ERRORE;
+	        ELSIF NOT #SetpointRaggiunto
+	            AND "DB_Process".Seq.PhaseElapsedTime > #TimeoutRampa THEN
+	            "DB_Process".Seq.ErrorCode := 31;           // setpoint finale non raggiunto in tempo
+	            #State := #PH_ERRORE;
+	        ELSIF #SetpointRaggiunto
+	            AND "DB_Process".Seq.PhaseElapsedTime >= "DB_Recipe".Active.Durata_Finale THEN
+	            "DB_Process".Seq.PhaseElapsedTime := 0.0;
+	            #State := #PH_FINE;
+	        END_IF;
 	    #PH_FINE:
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Finale;
@@ -288,5 +335,13 @@ BEGIN
 	
 	// Aggiornamento fase corrente
 	"DB_Process".Seq.PhaseID := #State;
+	// lotto in corso: da START fino al ritorno in STANDBY (ERRORE compreso)
+	#LottoInCorso := (#State <> #PH_STANDBY);
+	
+	// il lievito resta nel serbatoio finche' il serbatoio non viene svuotato
+	IF "DB_Process".AI.Level <= #LIV_VUOTO THEN
+	    #memLievito := FALSE;
+	END_IF;
+	#LievitoInoculato := #memLievito;
 END_FUNCTION_BLOCK
 
