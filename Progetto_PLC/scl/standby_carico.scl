@@ -1,4 +1,19 @@
-﻿TYPE "typeRecipe"
+﻿TYPE "typeEvento"
+VERSION : 0.1
+   STRUCT
+      DataOra {InstructionName := 'DTL'; LibVersion := '1.0'} : DTL;
+      CodiceAllarme : Int;
+      TipoEvento : Int;   // 1 = scattato, 2 = riconosciuto, 3 = resettato, 10 = inizio lotto, 11 = fine lotto, 12 = cambio fase
+      T_Mosto : Real;
+      P_Tino : Real;
+      Setpoint : Real;
+      BatchID : Int;
+      PhaseID : Int;
+   END_STRUCT;
+
+END_TYPE
+
+TYPE "typeRecipe"
 VERSION : 0.1
    STRUCT
       "Name" : String[20];
@@ -79,6 +94,22 @@ BEGIN
 
 END_DATA_BLOCK
 
+DATA_BLOCK "DB_Alarms"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR RETAIN
+      Registro : Array[0..49] of "typeEvento";
+      Indice { S7_SetPoint := 'True'} : Int;
+      NumeroEventi : DInt;
+      UltimoEvento : "typeEvento";
+   END_VAR
+
+
+BEGIN
+
+END_DATA_BLOCK
+
 DATA_BLOCK "DB_Recipe"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
@@ -118,109 +149,379 @@ BEGIN
 
 END_DATA_BLOCK
 
-FUNCTION_BLOCK "FB_Modes"
+TYPE "typeCampione"
+VERSION : 0.1
+   STRUCT
+      DataOra {InstructionName := 'DTL'; LibVersion := '1.0'} : DTL;
+      TempoLotto_h : Real;
+      T_Mosto : Real;
+      P_Tino : Real;
+      Setpoint : Real;
+      PhaseID : Int;
+   END_STRUCT;
+
+END_TYPE
+
+TYPE "typeRiepilogoLotto"
+VERSION : 0.1
+   STRUCT
+      BatchID : Int;
+      RecipeID : Int;
+      Inizio {InstructionName := 'DTL'; LibVersion := '1.0'} : DTL;
+      Fine {InstructionName := 'DTL'; LibVersion := '1.0'} : DTL;
+      Durata_h : Real;
+      T_Min : Real;
+      T_Max : Real;
+      T_Media : Real;
+      P_Max : Real;
+      NumeroAllarmi : Int;
+      NumeroCampioni : Int;
+   END_STRUCT;
+
+END_TYPE
+
+FUNCTION_BLOCK "FB_Alarms"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
    VAR_INPUT 
-      ReqAuto : Bool;
-      ReqMan : Bool;
-      ReqStop : Bool;
-      Req_InletValve : Bool;
-      Req_OutletValve : Bool;
-      Auto_VentValve : Bool;
+      T_Mosto : Real;
+      SP_Temperatura : Real;
+      ControlloScostamento : Bool;
+      ScostamentoMax : Real := 2.0;
+      RitardoTemperatura : Time := T#30S;
+      T_MaxAssoluta : Real := 30.0;
+      T_MinAssoluta : Real := 0.0;
+      T_SensoreMin : Real := -20.0;
+      T_SensoreMax : Real := 100.0;
+      RitardoLimite : Time := T#10S;
+      RitardoSensore : Time := T#2S;
+      PressioneHigh : Bool;
       PressioneHighHigh : Bool;
+      ComandoPompaGlicole : Bool;
+      ConfermaPompaGlicole : Bool;
+      ComandoValvolaCarico : Bool;
+      ConfermaValvolaCarico : Bool;
+      ComandoValvolaSfiato : Bool;
+      ConfermaValvolaSfiato : Bool;
+      RitardoConferma : Time := T#5S;
+      Riconosci : Bool;
+      Reset : Bool;
+      P_Tino : Real;
+      P_SensoreMin : Real := -0.5;
+      P_SensoreMax : Real := 3.0;
+      RitardoPressione : Time := T#1M;
    END_VAR
 
    VAR_OUTPUT 
-      ModoAuto : Bool;
-      Manuale : Bool;
-      Stop : Bool;
-      Mode : Int;
+      AL_Scostamento : Bool;
+      AL_TempFuoriLimite : Bool;
+      AL_Sensore : Bool;
+      AL_PressioneHigh : Bool;
+      AL_PressioneHighHigh : Bool;
+      AL_PompaGlicole : Bool;
+      AL_ValvolaCarico : Bool;
+      AL_ValvolaSfiato : Bool;
+      AllarmeBloccante : Bool;
+      AllarmeAttivo : Bool;
+      Lampada : Bool;
+      Sirena : Bool;
+      CodiceAllarme : Int;
+      AL_sensorePressione : Bool;
    END_VAR
 
    VAR 
-      memMode : Int := 3;
-      AutoEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
-      ManEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+      tonScostamento {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memScostamento { S7_SetPoint := 'True'} : Bool;
+      memNuovoAllarme : Bool;
+      tonSensore {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memSensore { S7_SetPoint := 'True'} : Bool;
+      tonTempLimite {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memTempLimite { S7_SetPoint := 'True'} : Bool;
+      memPressioneHigh : Bool;
+      memPressioneHighHigh : Bool;
+      tonPompaGlicole {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memPompaGlicole { S7_SetPoint := 'True'} : Bool;
+      tonValvolaCarico {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      tonValvolaSfiato {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      memValvolaCarico { S7_SetPoint := 'True'} : Bool;
+      memValvolaSfiato : Bool;
+      fronteRiconosci {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      fronteReset {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+      tonLampeggio {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      memLampeggio { S7_SetPoint := 'True'} : Bool;
+      tonSensorePressione {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
+      memSensorePressione { S7_SetPoint := 'True'} : Bool;
+      tonPressioneHigh {InstructionName := 'TON_TIME'; LibVersion := '1.0'; S7_SetPoint := 'False'} : TON_TIME;
    END_VAR
 
    VAR_TEMP 
-      Inlet : Bool;
-      Outlet : Bool;
-      Vent : Bool;
-   END_VAR
-
-   VAR CONSTANT 
-      MODE_AUTO : Int := 1;
-      MODE_MAN : Int := 2;
-      MODE_STOP : Int := 3;
-      LIV_ALTO : Real := 80.0;
+      SensoreGuasto : Bool;
+      CiSonoBloccanti : Bool;
+      CiSonoAvvisi : Bool;
+      SensorePressioneGuasto : Bool;
    END_VAR
 
 
 BEGIN
-	// ================= 1. GESTIONE MODALITA' =================
-	#AutoEdge(CLK := #ReqAuto);
-	#ManEdge(CLK := #ReqMan);
+	// Riconosci e reset   
+	#fronteRiconosci(CLK := #Riconosci);
+	#fronteReset(CLK := #Reset);
 	
-	// STOP ha la priorita' su tutto ed e' sempre accettato
-	IF #ReqStop THEN
-	    #memMode := #MODE_STOP;
-	ELSIF #AutoEdge.Q THEN
-	    #memMode := #MODE_AUTO;
-	ELSIF #ManEdge.Q THEN
-	    #memMode := #MODE_MAN;
+	// se l'operatore vede gli allarmi allora spengo la sirena (allarmi rimangono accesi)
+	IF #fronteRiconosci.Q THEN
+	    #memNuovoAllarme := FALSE;
 	END_IF;
 	
-	#Mode := #memMode;
-	#ModoAuto := (#memMode = #MODE_AUTO);
-	#Manuale := (#memMode = #MODE_MAN);
-	#Stop := (#memMode = #MODE_STOP);
-	"DB_Process".Seq.Mode := #memMode;
-	
-	// ================= 2. SCELTA DEI COMANDI =================
-	CASE #memMode OF
-	    #MODE_AUTO:                                   // comanda la sequenza
-	        #Inlet := #Req_InletValve;
-	        #Outlet := #Req_OutletValve;
-	        #Vent := #Auto_VentValve;
-	    #MODE_MAN:                                    // comanda l'operatore
-	        #Inlet := "DB_Process".Man.InletValve;
-	        #Outlet := "DB_Process".Man.OutletValve;
-	        #Vent := "DB_Process".Man.VentValve;
-	    ELSE                                          // STOP: niente prodotto in movimento
-	        #Inlet := FALSE;
-	        #Outlet := FALSE;
-	        #Vent := #Auto_VentValve;                 // la pressione resta gestita
-	END_CASE;
-	
-	// ================= 3. INTERBLOCCHI (in ogni modalita') =================
-	// serbatoio pieno: niente carico
-	IF "DB_Process".AI.Level >= #LIV_ALTO THEN
-	    #Inlet := FALSE;
+	// cancello solo gli allarmi la cui causa è sparita
+	IF #fronteReset.Q THEN
+	    #memNuovoAllarme := FALSE;   // il Reset vale anche come Riconosci
+	    
+	    IF NOT #tonScostamento.Q THEN
+	        #memScostamento := FALSE;
+	    END_IF;
+	    IF NOT #tonSensore.Q THEN
+	        #memSensore := FALSE;
+	    END_IF;
+	    IF NOT #tonTempLimite.Q THEN
+	        #memTempLimite := FALSE;
+	    END_IF;
+	    IF NOT #tonSensorePressione.Q THEN
+	        #memSensorePressione := FALSE;
+	    END_IF;
+	    IF NOT #tonPressioneHigh.Q THEN
+	        #memPressioneHigh := FALSE;
+	    END_IF;
+	    IF NOT #PressioneHighHigh THEN
+	        #memPressioneHighHigh := FALSE;
+	    END_IF;
+	    IF NOT #tonPompaGlicole.Q THEN
+	        #memPompaGlicole := FALSE;
+	    END_IF;
+	    IF NOT #tonValvolaCarico.Q THEN
+	        #memValvolaCarico := FALSE;
+	    END_IF;
+	    IF NOT #tonValvolaSfiato.Q THEN
+	        #memValvolaSfiato := FALSE;
+	    END_IF;
 	END_IF;
 	
-	// carico e scarico insieme non hanno senso: chiudo entrambi
-	IF #Inlet AND #Outlet THEN
-	    #Inlet := FALSE;
-	    #Outlet := FALSE;
+	
+	
+	// Scostamento dal setpoint
+	// Uso il TON per controllare se il mosto resta troppo lontano dal setpoint
+	#tonScostamento(IN := #ControlloScostamento
+	                AND ABS(#T_Mosto - #SP_Temperatura) >
+	                #ScostamentoMax,
+	                PT := #RitardoTemperatura);
+	
+	// Controllo il risultato del TON, se il tempo è scaduto
+	// e l'allarme non era già acceso, lo accendo e lo memorizzo
+	IF #tonScostamento.Q AND NOT #memScostamento THEN
+	    #memScostamento := TRUE;
+	    #memNuovoAllarme := TRUE;
 	END_IF;
 	
-	// scarico solo se la destinazione e' pronta
-	IF NOT "DB_Process".DI.Consenso_Trasferimento THEN
-	    #Outlet := FALSE;
+	// Calcolo se la misura è impossibile (fuori dal campo del sensore)
+	#SensoreGuasto := #T_Mosto < #T_SensoreMin OR #T_Mosto > #T_SensoreMax;
+	
+	// Uso il TON per ignorare i disturbi di un istante:
+	// Q diventa TRUE solo se la misura resta impossibile per tutto RitardoSensore.
+	#tonSensore(IN := #SensoreGuasto,
+	            PT := #RitardoSensore);
+	
+	// controllo il risultato del TON: se è scaduto, accendo e memorizzo l'allarme
+	IF #tonSensore.Q AND NOT #memSensore THEN
+	    #memSensore := TRUE;         // allarme memorizzato
+	    #memNuovoAllarme := TRUE;    // segnalo un allarme nuovo
 	END_IF;
 	
-	// pressione alta-alta: sfiato forzato aperto
-	IF #PressioneHighHigh THEN
-	    #Vent := TRUE;
+	
+	// Uso il TON per controllare se il mosto è davvero troppo caldo o freddo
+	// Controllo sempre attivo, in tutte le fasi: è sicurezza del lotto.
+	#tonTempLimite(IN := NOT #SensoreGuasto
+	               AND (#T_Mosto > #T_MaxAssoluta OR #T_Mosto < #T_MinAssoluta),
+	               PT := #RitardoLimite);
+	
+	// Nell'IF controllo il risultato del TON: se è scaduto, accendo e memorizzo l'allarme
+	IF #tonTempLimite.Q AND NOT #memTempLimite THEN
+	    #memTempLimite := TRUE;      // allarme memorizzato
+	    #memNuovoAllarme := TRUE;    // segnalo un allarme nuovo
 	END_IF;
 	
-	// ================= 4. USCITE VERSO GLI ATTUATORI =================
-	"DB_Process"."DO".InletValveCmd := #Inlet;
-	"DB_Process"."DO".OutletValveCmd := #Outlet;
-	"DB_Process"."DO".VentValveCmd := #Vent;
+	// Sensore pressione guasto
+	#SensorePressioneGuasto := #P_Tino < #P_SensoreMin OR #P_Tino > #P_SensoreMax;
+	
+	#tonSensorePressione(IN := #SensorePressioneGuasto,
+	                     PT := #RitardoSensore);
+	
+	IF #tonSensorePressione.Q AND NOT #memSensorePressione THEN
+	    #memSensorePressione := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	
+	// Pressione alta
+	#tonPressioneHigh(IN := #PressioneHigh AND NOT #SensorePressioneGuasto,
+	                  PT := #RitardoPressione);
+	
+	IF #tonPressioneHigh.Q AND NOT #memPressioneHigh THEN
+	    #memPressioneHigh := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	// Pressione alta alta
+	// Ignorata se il sensore di pressione è guasto (misura non vera).
+	IF #PressioneHighHigh AND NOT #SensorePressioneGuasto
+	    AND NOT #memPressioneHighHigh THEN
+	    #memPressioneHighHigh := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	
+	// Pompa Glicole
+	// Uso il TON per dare tempo alla pompa di partire o fermarsi
+	#tonPompaGlicole(IN := #ComandoPompaGlicole XOR #ConfermaPompaGlicole,
+	                 PT := #RitardoConferma);
+	
+	IF #tonPompaGlicole.Q AND NOT #memPompaGlicole THEN
+	    #memPompaGlicole := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	// Valvola Carico
+	#tonValvolaCarico(IN := #ComandoValvolaCarico XOR #ConfermaValvolaCarico,
+	                  PT := #RitardoConferma);
+	
+	IF #tonValvolaCarico.Q AND NOT #memValvolaCarico THEN
+	    #memValvolaCarico := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	// Valvola Sfiato
+	#tonValvolaSfiato(IN := #ComandoValvolaSfiato XOR #ConfermaValvolaSfiato,
+	                  PT := #RitardoConferma);
+	
+	IF #tonValvolaSfiato.Q AND NOT #memValvolaSfiato THEN
+	    #memValvolaSfiato := TRUE;
+	    #memNuovoAllarme := TRUE;
+	END_IF;
+	
+	// uscite
+	#AL_Scostamento := #memScostamento;
+	#AL_Sensore := #memSensore;
+	#AL_sensorePressione := #memSensorePressione;
+	#AL_TempFuoriLimite := #memTempLimite;
+	#AL_PressioneHigh := #memPressioneHigh;
+	#AL_PressioneHighHigh := #memPressioneHighHigh;
+	#AL_PompaGlicole := #memPompaGlicole;
+	#AL_ValvolaCarico := #memValvolaCarico;
+	#AL_ValvolaSfiato := #memValvolaSfiato;
+	
+	
+	// Raggruppo gli allarmi in bloccanti (fermano la sequenza) e avvisi
+	#CiSonoBloccanti := #memSensore OR #memSensorePressione OR #memTempLimite OR #memPressioneHighHigh
+	OR #memPompaGlicole OR #memValvolaSfiato;
+	#CiSonoAvvisi := #memScostamento OR #memPressioneHigh OR #memValvolaCarico;
+	
+	#AllarmeBloccante := #CiSonoBloccanti;
+	#AllarmeAttivo := #CiSonoBloccanti OR #CiSonoAvvisi;
+	
+	
+	// Codice allarme: mostro il più grave.
+	// IF/ELSIF si ferma al primo vero -> in cima i più pericolosi.
+	IF #memPressioneHighHigh THEN
+	    #CodiceAllarme := 5;
+	ELSIF #memValvolaSfiato THEN
+	    #CodiceAllarme := 8;
+	ELSIF #memTempLimite THEN
+	    #CodiceAllarme := 3;
+	ELSIF #memSensore THEN
+	    #CodiceAllarme := 2;
+	ELSIF #memSensorePressione THEN
+	    #CodiceAllarme := 9;
+	ELSIF #memPompaGlicole THEN
+	    #CodiceAllarme := 6;
+	ELSIF #memPressioneHigh THEN
+	    #CodiceAllarme := 4;
+	ELSIF #memScostamento THEN
+	    #CodiceAllarme := 1;
+	ELSIF #memValvolaCarico THEN
+	    #CodiceAllarme := 7;
+	ELSE
+	    #CodiceAllarme := 0;        // nessun allarme
+	END_IF;
+	
+	
+	// Lampeggio: TON che si riavvia da solo ogni 500 ms,
+	// a ogni scatto inverto memLampeggio (acceso/spento)
+	#tonLampeggio(IN := NOT #tonLampeggio.Q,
+	              PT := T#500ms);
+	IF #tonLampeggio.Q THEN
+	    #memLampeggio := NOT #memLampeggio;
+	END_IF;
+	
+	// Lampada: spenta se non ci sono allarmi,
+	// lampeggia se c'è un allarme non ancora visto, fissa se già riconosciuto
+	#Lampada := #AllarmeAttivo AND (#memLampeggio OR NOT #memNuovoAllarme);
+	
+	// Sirena: suona finché c'è un allarme non ancora visto
+	#Sirena := #AllarmeAttivo AND #memNuovoAllarme;
+	
 END_FUNCTION_BLOCK
+
+FUNCTION "FC_ScriviEvento" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      CodiceAllarme : Int;
+      TipoEvento : Int;
+      T_Mosto : Real;
+      P_Tino : Real;
+      Setpoint : Real;
+      BatchID : Int;
+      PhaseID : Int;
+   END_VAR
+
+   VAR_TEMP 
+      Riga : "typeEvento";
+      EsitoOrologio : Int;
+   END_VAR
+
+
+BEGIN
+	// Scrive una riga nel registro eventi di DB_Alarms 
+	
+	// leggo data e ora locali
+	#EsitoOrologio := RD_LOC_T(OUT => #Riga.DataOra);
+	
+	// riempio la riga con i dati ricevuti
+	#Riga.CodiceAllarme := #CodiceAllarme;
+	#Riga.TipoEvento := #TipoEvento;
+	#Riga.T_Mosto := #T_Mosto;
+	#Riga.P_Tino := #P_Tino;
+	#Riga.Setpoint := #Setpoint;
+	#Riga.BatchID := #BatchID;
+	#Riga.PhaseID := #PhaseID;
+	
+	// se indice fuori dall'array -> riparto da 0
+	IF "DB_Alarms".Indice < 0 OR "DB_Alarms".Indice > 49 THEN
+	    "DB_Alarms".Indice := 0;
+	END_IF;
+	
+	// scrivo la riga nel registro
+	"DB_Alarms".Registro["DB_Alarms".Indice] := #Riga;
+	"DB_Alarms".UltimoEvento := #Riga;
+	
+	"DB_Alarms".NumeroEventi := "DB_Alarms".Indice + 1;
+	
+	"DB_Alarms".Indice := "DB_Alarms".Indice + 1;
+	IF "DB_Alarms".Indice > 49 THEN
+	    "DB_Alarms".Indice := 0;
+	END_IF;
+	
+	
+	
+END_FUNCTION
 
 FUNCTION_BLOCK "FB_FermentationSequence"
 { S7_Optimized_Access := 'TRUE' }
@@ -431,10 +732,10 @@ BEGIN
 	        #DisponibileTrasferimento := TRUE;
 	        #ProcessoCompletato := TRUE;
 	        #Req_OutletValve := "DB_Process".DI.Consenso_Trasferimento
-	        AND "DB_Process".AI.Level > #LIV_VUOTO;   
+	        AND "DB_Process".AI.Level > #LIV_VUOTO;
 	        
 	        IF "DB_Process".AI.Level <= #LIV_VUOTO THEN
-	            #Req_OutletValve := FALSE;               
+	            #Req_OutletValve := FALSE;
 	            #DisponibileTrasferimento := FALSE;
 	            #ProcessoCompletato := FALSE;
 	            #State := #PH_STANDBY;
@@ -468,4 +769,1143 @@ BEGIN
 	END_IF;
 	#LievitoInoculato := #memLievito;
 END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "FB_Modes"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      ReqAuto : Bool;
+      ReqMan : Bool;
+      ReqStop : Bool;
+      Req_InletValve : Bool;
+      Req_OutletValve : Bool;
+      Auto_VentValve : Bool;
+      PressioneHighHigh : Bool;
+   END_VAR
+
+   VAR_OUTPUT 
+      ModoAuto : Bool;
+      Manuale : Bool;
+      Stop : Bool;
+      Mode : Int;
+   END_VAR
+
+   VAR 
+      memMode : Int := 3;
+      AutoEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      ManEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+   END_VAR
+
+   VAR_TEMP 
+      Inlet : Bool;
+      Outlet : Bool;
+      Vent : Bool;
+   END_VAR
+
+   VAR CONSTANT 
+      MODE_AUTO : Int := 1;
+      MODE_MAN : Int := 2;
+      MODE_STOP : Int := 3;
+      LIV_ALTO : Real := 80.0;
+   END_VAR
+
+
+BEGIN
+	// ================= 1. GESTIONE MODALITA' =================
+	#AutoEdge(CLK := #ReqAuto);
+	#ManEdge(CLK := #ReqMan);
+	
+	// STOP ha la priorita' su tutto ed e' sempre accettato
+	IF #ReqStop THEN
+	    #memMode := #MODE_STOP;
+	ELSIF #AutoEdge.Q THEN
+	    #memMode := #MODE_AUTO;
+	ELSIF #ManEdge.Q THEN
+	    #memMode := #MODE_MAN;
+	END_IF;
+	
+	#Mode := #memMode;
+	#ModoAuto := (#memMode = #MODE_AUTO);
+	#Manuale := (#memMode = #MODE_MAN);
+	#Stop := (#memMode = #MODE_STOP);
+	"DB_Process".Seq.Mode := #memMode;
+	
+	// ================= 2. SCELTA DEI COMANDI =================
+	CASE #memMode OF
+	    #MODE_AUTO:                                   // comanda la sequenza
+	        #Inlet := #Req_InletValve;
+	        #Outlet := #Req_OutletValve;
+	        #Vent := #Auto_VentValve;
+	    #MODE_MAN:                                    // comanda l'operatore
+	        #Inlet := "DB_Process".Man.InletValve;
+	        #Outlet := "DB_Process".Man.OutletValve;
+	        #Vent := "DB_Process".Man.VentValve;
+	    ELSE                                          // STOP: niente prodotto in movimento
+	        #Inlet := FALSE;
+	        #Outlet := FALSE;
+	        #Vent := #Auto_VentValve;                 // la pressione resta gestita
+	END_CASE;
+	
+	// ================= 3. INTERBLOCCHI (in ogni modalita') =================
+	// serbatoio pieno: niente carico
+	IF "DB_Process".AI.Level >= #LIV_ALTO THEN
+	    #Inlet := FALSE;
+	END_IF;
+	
+	// carico e scarico insieme non hanno senso: chiudo entrambi
+	IF #Inlet AND #Outlet THEN
+	    #Inlet := FALSE;
+	    #Outlet := FALSE;
+	END_IF;
+	
+	// scarico solo se la destinazione e' pronta
+	IF NOT "DB_Process".DI.Consenso_Trasferimento THEN
+	    #Outlet := FALSE;
+	END_IF;
+	
+	// pressione alta-alta: sfiato forzato aperto
+	IF #PressioneHighHigh THEN
+	    #Vent := TRUE;
+	END_IF;
+	
+	// ================= 4. USCITE VERSO GLI ATTUATORI =================
+	"DB_Process"."DO".InletValveCmd := #Inlet;
+	"DB_Process"."DO".OutletValveCmd := #Outlet;
+	"DB_Process"."DO".VentValveCmd := #Vent;
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "FB_PressureControl"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      P_Misurata : Real;
+      P_AperturaSfiato : Real := 0.3;
+      P_ChiusuraSfiato : Real := 0.2;
+      P_High : Real := 0.45;
+      P_HighHigh : Real := 0.6;
+      Isteresi : Real := 0.02;
+   END_VAR
+
+   VAR_OUTPUT 
+      ComandoSfiato : Bool;
+      PressioneHigh : Bool;
+      PressioneHighHigh : Bool;
+   END_VAR
+
+   VAR 
+      memSfiato : Bool;
+      memHigh : Bool;
+      memHighHigh : Bool;
+   END_VAR
+
+
+BEGIN
+	// Sfiato con isteresi
+	// sopra P_Apertura apre, sotto P_Chiusura chiude,
+	// in mezzo non cambia niente
+	IF #P_Misurata >= #P_AperturaSfiato THEN
+	    #memSfiato := TRUE;
+	ELSIF #P_Misurata <= #P_ChiusuraSfiato THEN
+	    #memSfiato := FALSE;
+	END_IF;
+	
+	// Soglia di pressione alta
+	
+	IF #P_Misurata >= #P_High THEN
+	    #memHigh := TRUE;
+	ELSIF #P_Misurata <= (#P_High - #Isteresi) THEN // si deve spegnere un po sotto la soglia di cui si è acceso
+	    #memHigh := FALSE;
+	END_IF;
+	
+	// Soglia di pressione alta alta
+	IF #P_Misurata >= #P_HighHigh THEN
+	    #memHighHigh := TRUE;
+	ELSIF #P_Misurata <= (#P_HighHigh - #Isteresi) THEN
+	    #memHighHigh := FALSE;
+	END_IF;
+	
+	// Uscite
+	#ComandoSfiato := #memSfiato OR #memHighHigh;
+	#PressioneHigh := #memHigh;
+	#PressioneHighHigh := #memHighHigh;
+	
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "FB_TemperaturePID"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      Abilita : Bool;
+      T_Misurata : Real;
+      Setpoint : Real;
+      Kp : Real := 20.0;
+      Ti_s : Real := 600.0;
+      TempoCampionamento_s : Real := 0.1;
+      ScalaTempo : Real := 100.0;
+      Td_s : Real := 0.0;
+      Manuale : Bool;
+      ValoreManuale_pct : Real;
+      RampaMax_CxOra : Real := 1.0;
+      MisuraNonValida : Bool;
+      T_Emergenza : Real := 30.0;
+      IsteresiEmergenza : Real := 1.0;
+      ComandoPompaManuale : Bool;
+   END_VAR
+
+   VAR_OUTPUT 
+      UscitaValvola_pct : Real;
+      Errore : Real;
+      InSaturazione : Bool;
+      SetPointAttuale : Real;
+      ComandoPompa : Bool;
+      EmergenzaRaffreddamento : Bool;
+      ControlloSospeso : Bool;
+   END_VAR
+
+   VAR 
+      memIntegrale : Real;
+      memT_Precedente : Real;
+      memTermineD : Real;
+      memUscitaManuale : Real;
+      memValoreManualePrecedente : Real;
+      memSetpointRampa : Real;
+      memEmergenza : Bool;
+   END_VAR
+
+   VAR_TEMP 
+      ErroreAttuale : Real;
+      TermineP : Real;
+      UscitaCalcolata : Real;
+      "dt" : Real;
+      IntegraleProva : Real;
+      UscitaProva : Real;
+      TermineD_Grezzo : Real;
+      PassoMax : Real;
+   END_VAR
+
+   VAR CONSTANT 
+      N_FILTRO : Real := 10.0;
+   END_VAR
+
+
+BEGIN
+	// tempo di campionamento
+	#dt := #TempoCampionamento_s * #ScalaTempo;
+	
+	// rampa sul setpoint
+	// il setpoint interno insegue quello della sequenza
+	IF NOT #Abilita THEN
+	    #memSetpointRampa := #T_Misurata;
+	ELSIF #RampaMax_CxOra <= 0.0 THEN
+	    #memSetpointRampa := #Setpoint;
+	ELSE
+	    #PassoMax := #RampaMax_CxOra / 3600.0 * #dt; // C/h -> C/s
+	    #memSetpointRampa := #memSetpointRampa +
+	    LIMIT(MN := - #PassoMax, IN := #Setpoint - #memSetpointRampa, MX := #PassoMax);
+	END_IF;
+	
+	
+	// PID ad azione inversa (raffreddamento):
+	// mosto più caldo del setpoint -> errore positivo -> apro il glicole
+	#ErroreAttuale := #T_Misurata - #memSetpointRampa;
+	
+	
+	// termine p
+	// Più sono lontano dal setpoint, più apro (Kp = % per ogni °C)
+	#TermineP := #Kp * #ErroreAttuale;
+	
+	// termine d
+	// controllo deltatemperatura e anticipo le correzioni
+	// (spento anche con misura non valida: la velocità sarebbe falsa)
+	IF NOT #Abilita OR #MisuraNonValida OR #Td_s <= 0.0 OR #dt <= 0.0 THEN
+	    #memTermineD := 0.0;
+	ELSE
+	    #TermineD_Grezzo := #Kp * #Td_s * (#T_Misurata - #memT_Precedente) / #dt;
+	    #memTermineD := #memTermineD + #dt / (#Td_s / #N_FILTRO + #dt) *
+	    (#TermineD_Grezzo - #memTermineD); // filtro per togliere i disturbi
+	END_IF;
+	
+	#memT_Precedente := #T_Misurata;
+	
+	// Manuale & Automatico passaggio senza salti tra le due modalità
+	// (con sensore guasto il PID si congela: stessa logica del manuale)
+	IF #Manuale OR #MisuraNonValida THEN
+	    // solo in MAN l'operatore può cambiare il valore
+	    IF #Manuale AND #ValoreManuale_pct <> #memValoreManualePrecedente THEN
+	        #memUscitaManuale := LIMIT(MN := 0.0, IN := #ValoreManuale_pct, MX := 100.0);
+	    END_IF;
+	    #UscitaCalcolata := #memUscitaManuale;
+	    #memIntegrale := #memUscitaManuale - #TermineP - #memTermineD;
+	ELSE
+	    // auto
+	    IF NOT #Abilita OR #Ti_s <= 0.0 THEN
+	        #memIntegrale := 0.0;   // PID spento o integrale disattivato
+	    ELSE
+	        #IntegraleProva := #memIntegrale + (#Kp / #Ti_s) * #ErroreAttuale * #dt;
+	        #UscitaProva := #TermineP + #IntegraleProva + #memTermineD;
+	        
+	        // Anti-windup: se la valvola limite -> non integro
+	        IF NOT ((#UscitaProva > 100.0 AND #ErroreAttuale > 0.0)
+	            OR (#UscitaProva < 0.0 AND #ErroreAttuale < 0.0)) THEN
+	            #memIntegrale := #IntegraleProva;
+	        END_IF;
+	    END_IF;
+	    
+	    // uscita
+	    #UscitaCalcolata := #TermineP + #memIntegrale + #memTermineD;
+	    
+	    // Se il PID non è abilitato valvola chiusa
+	    IF NOT #Abilita THEN
+	        #UscitaCalcolata := 0.0;
+	    END_IF;
+	    
+	    // ricordo l'ultima uscita buona (per passare in MAN o congelare senza salti)
+	    #memUscitaManuale := LIMIT(MN := 0.0, IN := #UscitaCalcolata, MX := 100.0);
+	END_IF;
+	
+	// ricordo il valore manuale per vedere se l'operatore lo cambia
+	#memValoreManualePrecedente := #ValoreManuale_pct;
+	
+	
+	// raffreddamento di emergenza (Temperature High-High)
+	// mosto caldissimo -> valvola al 100% in qualunque modo (anche MAN)
+	// isteresi: si accende sopra T_Emergenza, si spegne sotto T_Emergenza - Isteresi
+	// non si attiva con misura non valida (non è sicuro fidarsi del valore)
+	IF #MisuraNonValida THEN
+	    #memEmergenza := FALSE;
+	ELSIF #T_Misurata > #T_Emergenza THEN
+	    #memEmergenza := TRUE;
+	ELSIF #T_Misurata < #T_Emergenza - #IsteresiEmergenza THEN
+	    #memEmergenza := FALSE;
+	END_IF;
+	
+	IF #memEmergenza THEN
+	    #UscitaCalcolata := 100.0;   // massima richiesta di raffreddamento
+	END_IF;
+	
+	
+	// pompa glicole ON/OFF
+	// priorità: emergenza > manuale > automatico
+	IF #memEmergenza THEN
+	    #ComandoPompa := TRUE;
+	ELSIF #Manuale THEN
+	    #ComandoPompa := #ComandoPompaManuale;
+	ELSE
+	    #ComandoPompa := #Abilita;
+	END_IF;
+	
+	// USCITE
+	// Limito l'uscita al campo della valvola: 0-100%
+	#UscitaValvola_pct := LIMIT(MN := 0.0, IN := #UscitaCalcolata, MX := 100.0);
+	#InSaturazione := NOT #Manuale AND #Abilita AND (#UscitaCalcolata >= 100.0 OR #UscitaCalcolata <= 0.0);
+	#Errore := #ErroreAttuale;
+	#SetPointAttuale := #memSetpointRampa;
+	#EmergenzaRaffreddamento := #memEmergenza;
+	#ControlloSospeso := #MisuraNonValida AND NOT #Manuale;
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "FB_PlantSimulation"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      T_Ambiente : Real := 22.0;
+      TempoCiclo_s : Real := 0.1;
+      TimeScale : Real := 100.0;
+      ValvolaCaricoAperta : Bool;
+      ValvolaScaricoAperta : Bool;
+      PompaGlicoleAccesa : Bool;
+      ValvolaGlicole_pct : Real;
+      T_GlicoleMandata : Real := -2.0;
+      LievitoInoculato : Bool;
+      CaloreDistribuito : Real := 0.0;
+      ValvolaSfiatoAperta : Bool;
+      MoltiplicatoreCO2 : Real := 1.0;
+      Reset : Bool;
+   END_VAR
+
+   VAR_OUTPUT 
+      T_Mosto : Real;
+      Livello_pct : Real;
+      T_Glicole : Real;
+      Densita : Real;
+      P_Tino : Real;
+   END_VAR
+
+   VAR 
+      Initialized : Bool;
+      memT_Mosto : Real;
+      memLivello : Real;
+      memT_Glicole : Real;
+      memDensita : Real;
+      memP_Tino : Real;
+   END_VAR
+
+   VAR_TEMP 
+      deltaTemp : Real;
+      StepTime : Real;
+      EffettoGlicole : Real;
+      AttivitaLievito : Real;
+      DeltaPressione : Real;
+   END_VAR
+
+   VAR CONSTANT 
+      K_AMBIENTE : Real := 0.0005;
+      VEL_CARICO : Real := 0.05;
+      K_GLICOLE : Real := 0.004;
+      LIV_MAX : Real := 80.0;
+      DENSITA_INIZIO : Real := 1.05;
+      DENSITA_FINE : Real := 1.01;
+      DURATA_FERM_s : Real := 43200.0;
+      K_CALORE_LIEVITO : Real := 0.004;
+      K_CO2 : Real := 0.0003;
+      K_SFIATO : Real := 0.01;
+   END_VAR
+
+
+BEGIN
+	IF NOT #Initialized OR #Reset THEN
+	    #memT_Mosto := 20.0;
+	    #memLivello := 0.0;
+	    #memT_Glicole := #T_GlicoleMandata;
+	    #memDensita := #DENSITA_INIZIO;
+	    #memP_Tino := 0.0;
+	    #Initialized := TRUE;
+	END_IF;
+	
+	// Scalatura del tempo reale in quello simulato
+	#StepTime := LIMIT(MN := 0.0, IN := #TempoCiclo_s * #TimeScale, MX := 60.0);
+	
+	
+	// Livello nel tino
+	IF #ValvolaCaricoAperta THEN
+	    #memLivello := #memLivello +
+	    #VEL_CARICO * #StepTime;
+	END_IF;
+	
+	IF #ValvolaScaricoAperta THEN
+	    #memLivello := #memLivello -
+	    #VEL_CARICO * #StepTime;
+	END_IF;
+	
+	#memLivello := LIMIT(MN := 0.0, IN := #memLivello, MX := #LIV_MAX);
+	
+	IF #memLivello <= 0.0 THEN
+	    #memDensita := #DENSITA_INIZIO;
+	    #memP_Tino := 0.0;
+	END_IF;
+	
+	// Lievito: mangia lo zucchero, la densità scende
+	IF #LievitoInoculato AND (#memLivello > 0.0) THEN
+	    // attività = zucchero rimasto: 1 all'inizio, 0 quando è finito
+	    #AttivitaLievito := LIMIT(MN := 0.0,
+	                              IN := (#memDensita - #DENSITA_FINE) /
+	                              (#DENSITA_INIZIO - #DENSITA_FINE),
+	                              MX := 1.0);
+	    // la densità scende verso quella finale, sempre più piano
+	    #memDensita := #memDensita -
+	    (#memDensita - #DENSITA_FINE) *
+	    #StepTime / #DURATA_FERM_s;
+	ELSE
+	    #AttivitaLievito := 0.0;
+	END_IF;
+	
+	// Glicole nel tino
+	IF #PompaGlicoleAccesa THEN
+	    // arriva glicole fresco: si avvicina alla temperatura di mandata
+	    #memT_Glicole := #memT_Glicole +
+	    (#T_GlicoleMandata - #memT_Glicole) *
+	    MIN(IN1 := #StepTime / 30.0, IN2 := 1.0);
+	    #EffettoGlicole := LIMIT(MN := 0.0, IN := #ValvolaGlicole_pct / 100.0, MX := 1.0);
+	ELSE
+	    // pompa ferma: il glicole si scalda verso il mosto e non raffredda
+	    #memT_Glicole := #memT_Glicole + (#memT_Mosto - #memT_Glicole) *
+	    MIN(IN1 := #StepTime / 60.0, IN2 := 1.0);
+	    #EffettoGlicole := 0.0;
+	END_IF;
+	
+	
+	// Temperatura del mosto
+	#deltaTemp := - #K_GLICOLE * #EffettoGlicole *
+	(#memT_Mosto - #memT_Glicole) -
+	#K_AMBIENTE * (#memT_Mosto - #T_Ambiente) +
+	#K_CALORE_LIEVITO * #AttivitaLievito +
+	#CaloreDistribuito;
+	#memT_Mosto := #memT_Mosto + #deltaTemp * #StepTime;
+	
+	// ===== Pressione: la CO2 la fa salire, lo sfiato la fa scendere =====
+	#DeltaPressione := #K_CO2 * #MoltiplicatoreCO2 * #AttivitaLievito;
+	IF #ValvolaSfiatoAperta THEN
+	    #DeltaPressione := #DeltaPressione - #K_SFIATO * #memP_Tino;
+	END_IF;
+	#memP_Tino := MAX(IN1 := #memP_Tino + #DeltaPressione * #StepTime, IN2 := 0.0);   // mai sotto 0
+	
+	// Uscite
+	#T_Mosto := #memT_Mosto;
+	#Livello_pct := #memLivello;
+	#T_Glicole := #memT_Glicole;
+	#Densita := #memDensita;
+	#P_Tino := #memP_Tino;
+END_FUNCTION_BLOCK
+
+DATA_BLOCK "DB_Lotto"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR RETAIN
+      LottoInCorso : Bool;
+      Corrente { S7_SetPoint := 'False'} : "typeRiepilogoLotto";
+      UltimoLotto : "typeRiepilogoLotto";
+      Campioni : Array[0..199] of "typeCampione";
+      IndiceCampione { S7_SetPoint := 'True'} : Int;
+   END_VAR
+
+
+BEGIN
+
+END_DATA_BLOCK
+
+FUNCTION_BLOCK "FB_DatiLotto"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      LottoInCorso : Bool;
+      BatchID : Int;
+      RecipeID : Int;
+      T_Mosto : Real;
+      P_tino : Real;
+      Setpoint : Real;
+      PhaseID : Int;
+      IntervalloCampionamento_min : Real := 60.0;
+      TempoCampionamento_s : Real := 0.1;
+      ScalaTempo : Real := 100.0;
+      AllarmeAttivo : Bool;
+      MisuraT_NonValida : Bool;
+      MisuraP_NonValida : Bool;
+   END_VAR
+
+   VAR 
+      fronteInizio {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      fronteFine {InstructionName := 'F_TRIG'; LibVersion := '1.0'} : F_TRIG;
+      memTempoLotto_s { S7_SetPoint := 'True'} : Real;
+      memTempoDaUltimoCampione_s : Real;
+      memNumeroValoriT : DInt;
+      fronteAllarme {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+   END_VAR
+
+   VAR_TEMP 
+      EsitoOrologio : Int;
+      "dt" : Real;
+      Campione : "typeCampione";
+   END_VAR
+
+
+BEGIN
+	// tempo di processo
+	#dt := #TempoCampionamento_s * #ScalaTempo;
+	
+	#fronteInizio(CLK := #LottoInCorso);
+	#fronteFine(CLK := #LottoInCorso);
+	
+	"DB_Lotto".LottoInCorso := #LottoInCorso;
+	
+	// inizio lotto
+	IF #fronteInizio.Q THEN
+	    "DB_Lotto".Corrente.BatchID := #BatchID;
+	    "DB_Lotto".Corrente.RecipeID := #RecipeID;
+	    #EsitoOrologio := RD_LOC_T(OUT => "DB_Lotto".Corrente.Inizio);
+	    "DB_Lotto".Corrente.Durata_h := 0.0;
+	    "DB_Lotto".Corrente.T_Min := #T_Mosto;
+	    "DB_Lotto".Corrente.T_Max := #T_Mosto;
+	    "DB_Lotto".Corrente.T_Media := #T_Mosto;
+	    "DB_Lotto".Corrente.P_Max := #P_tino;
+	    "DB_Lotto".Corrente.NumeroAllarmi := 0;
+	    "DB_Lotto".Corrente.NumeroCampioni := 0;
+	    "DB_Lotto".IndiceCampione := 0;
+	    #memTempoLotto_s := 0.0;
+	    #memTempoDaUltimoCampione_s := #IntervalloCampionamento_min * 60.0;
+	    #memNumeroValoriT := 1;
+	    
+	    // registro l'evento di nizio lotto (10) nel registro eventi
+	    "FC_ScriviEvento"(CodiceAllarme := 0,
+	                      TipoEvento := 10,
+	                      T_Mosto := #T_Mosto,
+	                      P_Tino := #P_tino,
+	                      Setpoint := #Setpoint,
+	                      BatchID := #BatchID,
+	                      PhaseID := #PhaseID);
+	END_IF;
+	
+	
+	// campionamento
+	IF #LottoInCorso THEN
+	    
+	    // È ora di prendere un campione? (intervallo 0 = campionamento spento)
+	    IF #IntervalloCampionamento_min > 0.0
+	        AND #memTempoDaUltimoCampione_s >= #IntervalloCampionamento_min * 60.0 THEN
+	        
+	        // Tolgo l'intervallo invece di azzerare: così non accumulo ritardi
+	        #memTempoDaUltimoCampione_s := #memTempoDaUltimoCampione_s
+	        - #IntervalloCampionamento_min * 60.0;
+	        
+	        // Preparo il campione
+	        #EsitoOrologio := RD_LOC_T(OUT => #Campione.DataOra);
+	        #Campione.TempoLotto_h := #memTempoLotto_s / 3600.0;
+	        #Campione.T_Mosto := #T_Mosto;
+	        #Campione.P_Tino := #P_tino;
+	        #Campione.Setpoint := #Setpoint;
+	        #Campione.PhaseID := #PhaseID;
+	        
+	        // Protezione: indice dentro l'array (0..199)
+	        IF "DB_Lotto".IndiceCampione < 0 OR "DB_Lotto".IndiceCampione > 199 THEN
+	            "DB_Lotto".IndiceCampione := 0;
+	        END_IF;
+	        
+	        // Scrivo il campione e sposto l'indice (circolare)
+	        "DB_Lotto".Campioni["DB_Lotto".IndiceCampione] := #Campione;
+	        "DB_Lotto".IndiceCampione := "DB_Lotto".IndiceCampione + 1;
+	        IF "DB_Lotto".IndiceCampione > 199 THEN
+	            "DB_Lotto".IndiceCampione := 0;
+	        END_IF;
+	        
+	        "DB_Lotto".Corrente.NumeroCampioni := "DB_Lotto".Corrente.NumeroCampioni + 1;
+	    END_IF;
+	    
+	    // Faccio avanzare i due cronometri e aggiorno la durata del lotto
+	    #memTempoLotto_s := #memTempoLotto_s + #dt;
+	    #memTempoDaUltimoCampione_s := #memTempoDaUltimoCampione_s + #dt;
+	    "DB_Lotto".Corrente.Durata_h := #memTempoLotto_s / 3600.0;
+	END_IF;
+	
+	
+	// statistiche del lotto
+	// Il fronte va chiamato in ogni ciclo, anche fuori dal lotto,
+	// così ricorda sempre lo stato precedente
+	#fronteAllarme(CLK := #AllarmeAttivo);
+	
+	IF #LottoInCorso THEN
+	    
+	    // Temperatura: minima, massima e media (solo con misura valida)
+	    IF NOT #MisuraT_NonValida THEN
+	        IF #T_Mosto < "DB_Lotto".Corrente.T_Min THEN
+	            "DB_Lotto".Corrente.T_Min := #T_Mosto;
+	        END_IF;
+	        IF #T_Mosto > "DB_Lotto".Corrente.T_Max THEN
+	            "DB_Lotto".Corrente.T_Max := #T_Mosto;
+	        END_IF;
+	        
+	        // Media incrementale
+	        #memNumeroValoriT := #memNumeroValoriT + 1;
+	        "DB_Lotto".Corrente.T_Media := "DB_Lotto".Corrente.T_Media
+	        + (#T_Mosto - "DB_Lotto".Corrente.T_Media) / DINT_TO_REAL(#memNumeroValoriT);
+	    END_IF;
+	    
+	    // Pressione massima (solo con misura valida)
+	    IF NOT #MisuraP_NonValida AND #P_tino > "DB_Lotto".Corrente.P_Max THEN
+	        "DB_Lotto".Corrente.P_Max := #P_tino;
+	    END_IF;
+	    
+	    // Conto gli episodi di allarme (quando compare almeno un allarme)
+	    IF #fronteAllarme.Q THEN
+	        "DB_Lotto".Corrente.NumeroAllarmi := "DB_Lotto".Corrente.NumeroAllarmi + 1;
+	    END_IF;
+	END_IF;
+	
+	
+	
+	// fine lotto
+	IF #fronteFine.Q THEN
+	    #EsitoOrologio := RD_LOC_T(OUT => "DB_Lotto".Corrente.Fine);
+	    "DB_Lotto".UltimoLotto := "DB_Lotto".Corrente;
+	    
+	    // Registro l'evento "fine lotto" (11) nel registro eventi
+	    "FC_ScriviEvento"(CodiceAllarme := 0,
+	                      TipoEvento := 11,
+	                      T_Mosto := #T_Mosto,
+	                      P_Tino := #P_tino,
+	                      Setpoint := #Setpoint,
+	                      BatchID := "DB_Lotto".Corrente.BatchID,
+	                      PhaseID := #PhaseID);
+	END_IF;
+	
+	
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK "FB_RegistroEventi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      AL_Scostamento : Bool;
+      AL_Sensore : Bool;
+      AL_TempFuoriLimite : Bool;
+      AL_PressioneHigh : Bool;
+      AL_PressioneHighHigh : Bool;
+      AL_PompaGlicole : Bool;
+      AL_ValvolaCarico : Bool;
+      AL_ValvolaSfiato : Bool;
+      AL_SensorePressione : Bool;
+      Riconosci : Bool;
+      CodiceAllarme : Int;
+      T_Mosto : Real;
+      P_Tino : Real;
+      Setpoint : Real;
+      BatchID : Int;
+      PhaseID : Int;
+   END_VAR
+
+   VAR 
+      memPrecedente : Array[1..9] of Bool;
+      fronteRiconosci {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+   END_VAR
+
+   VAR_TEMP 
+      Allarmi : Array[1..9] of Bool;
+      i : Int;
+      Tipo : Int;
+   END_VAR
+
+
+BEGIN
+	// raccolgo gli allarmi in un array
+	// La posizione nell'array = codice allarme di FB_Alarms
+	#Allarmi[1] := #AL_Scostamento;
+	#Allarmi[2] := #AL_Sensore;
+	#Allarmi[3] := #AL_TempFuoriLimite;
+	#Allarmi[4] := #AL_PressioneHigh;
+	#Allarmi[5] := #AL_PressioneHighHigh;
+	#Allarmi[6] := #AL_PompaGlicole;
+	#Allarmi[7] := #AL_ValvolaCarico;
+	#Allarmi[8] := #AL_ValvolaSfiato;
+	#Allarmi[9] := #AL_SensorePressione;
+	
+	
+	// Per ogni allarme confronto "adesso" con "ciclo prima":
+	//   spento -> acceso = scattato (1)
+	//   acceso -> spento = resettato (3)
+	FOR #i := 1 TO 9 DO
+	    #Tipo := 0;    // 0 = niente di nuovo
+	    
+	    IF #Allarmi[#i] AND NOT #memPrecedente[#i] THEN
+	        #Tipo := 1;                     // scattato
+	    ELSIF NOT #Allarmi[#i] AND #memPrecedente[#i] THEN
+	        #Tipo := 3;                     // resettato
+	    END_IF;
+	    
+	    // Se è cambiato qualcosa, scrivo una riga nel registro
+	    IF #Tipo <> 0 THEN
+	        "FC_ScriviEvento"(CodiceAllarme := #i,
+	                          TipoEvento := #Tipo,
+	                          T_Mosto := #T_Mosto,
+	                          P_Tino := #P_Tino,
+	                          Setpoint := #Setpoint,
+	                          BatchID := #BatchID,
+	                          PhaseID := #PhaseID);
+	    END_IF;
+	    
+	    // Ricordo com'è adesso, per il confronto del prossimo ciclo
+	    #memPrecedente[#i] := #Allarmi[#i];
+	END_FOR;
+	
+	
+	// Il pulsante Riconosci non cambia gli allarmi, quindi lo registro dal fronte.
+	// Registro solo se c'è davvero un allarme da riconoscere.
+	#fronteRiconosci(CLK := #Riconosci);
+	
+	IF #fronteRiconosci.Q AND #CodiceAllarme <> 0 THEN
+	    "FC_ScriviEvento"(CodiceAllarme := #CodiceAllarme,
+	                      TipoEvento := 2,          // riconosciuto
+	                      T_Mosto := #T_Mosto,
+	                      P_Tino := #P_Tino,
+	                      Setpoint := #Setpoint,
+	                      BatchID := #BatchID,
+	                      PhaseID := #PhaseID);
+	END_IF;
+	
+	
+END_FUNCTION_BLOCK
+
+DATA_BLOCK "DB_OPCUA"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR 
+      Process { ExternalWritable := 'False'} : Struct
+         T_Fermenter { ExternalWritable := 'False'} : Real;
+         P_Fermenter { ExternalWritable := 'False'} : Real;
+         Level { ExternalWritable := 'False'} : Real;
+         T_Glycol { ExternalWritable := 'False'} : Real;
+      END_STRUCT;
+      Control { ExternalWritable := 'False'} : Struct
+         T_Setpoint { ExternalWritable := 'False'} : Real;
+         P_Setpoint { ExternalWritable := 'False'} : Real;
+         CoolingValveCmd { ExternalWritable := 'False'} : Real;
+         VentValveCmd { ExternalWritable := 'False'} : Bool;
+         CoolingPumpCmd { ExternalWritable := 'False'} : Bool;
+      END_STRUCT;
+      Batch { ExternalWritable := 'False'} : Struct
+         BatchID { ExternalWritable := 'False'} : Int;
+         RecipeID { ExternalWritable := 'False'} : Int;
+         PhaseID { ExternalWritable := 'False'} : Int;
+         PhaseElapsedTime { ExternalWritable := 'False'} : Real;
+         BatchElapsedTime { ExternalWritable := 'False'} : Real;
+      END_STRUCT;
+      Status { ExternalWritable := 'False'} : Struct
+         Mode { ExternalWritable := 'False'} : Int;
+         AlarmCode { ExternalWritable := 'False'} : Int;
+         AutoRunning { ExternalWritable := 'False'} : Bool;
+         ProcessReady { ExternalWritable := 'False'} : Bool;
+         AlarmActive { ExternalWritable := 'False'} : Bool;
+      END_STRUCT;
+      Alarms { ExternalWritable := 'False'} : Struct
+         TemperatureHigh { ExternalWritable := 'False'} : Bool;
+         PressureHigh { ExternalWritable := 'False'} : Bool;
+         PressureHighHigh { ExternalWritable := 'False'} : Bool;
+         CoolingFault { ExternalWritable := 'False'} : Bool;
+         SensorFault { ExternalWritable := 'False'} : Bool;
+      END_STRUCT;
+      Commands : Struct
+         Start : Bool;
+         Stop : Bool;
+         Ack : Bool;
+         Reset : Bool;
+         ReqAuto : Bool;
+         ReqMan : Bool;
+         RecipeID : Int;
+      END_STRUCT;
+   END_VAR
+
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "Allarmi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_Alarms"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "Sequenza"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_FermentationSequence"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "Modi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_Modes"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "Pressione"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_PressureControl"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "PID_Temperatura"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_TemperaturePID"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "Tino"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_PlantSimulation"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_Comandi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR 
+      ScalaTempo : Real;
+      T_Ambiente : Real;
+      CaloreExtra : Real;
+      MoltiplicatoreCO2 : Real;
+      ResetImpianto : Bool;
+      GuastoPompa : Bool;
+      GuastoValvolaSfiato : Bool;
+      GuastoSensoreT : Bool;
+      ValoreGuastoT : Real;
+      GuastoSensoreP : Bool;
+      ValoreGuastoP : Real;
+      T_Sicurezza : Real;
+   END_VAR
+
+
+BEGIN
+   ScalaTempo := 100.0;
+   T_Ambiente := 22.0;
+   MoltiplicatoreCO2 := 1.0;
+   ValoreGuastoT := 150.0;
+   ValoreGuastoP := 5.0;
+   T_Sicurezza := 30.0;
+
+END_DATA_BLOCK
+
+DATA_BLOCK "DatiLotto"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_DatiLotto"
+
+BEGIN
+
+END_DATA_BLOCK
+
+DATA_BLOCK "RegistroEventi"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_RegistroEventi"
+
+BEGIN
+
+END_DATA_BLOCK
+
+FUNCTION "FC_OPCUA" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+
+BEGIN
+	// =====================================================================
+	// FC_OPCUA: interfaccia verso il server OPC UA
+	// A) processo -> DB_OPCUA  (gruppi in sola lettura)
+	// B) DB_OPCUA.Commands -> DB_Process.Cmd  (unico gruppo scrivibile)
+	// =====================================================================
+	
+	REGION A. PROCESSO -> OPC UA (sola lettura)
+	    // --- Process: misure ---
+	    "DB_OPCUA".Process.T_Fermenter := "DB_Process".AI.T_Fermenter;   // °C
+	    "DB_OPCUA".Process.P_Fermenter := "DB_Process".AI.P_Fermenter;   // bar
+	    "DB_OPCUA".Process.Level := "DB_Process".AI.Level;               // %
+	    "DB_OPCUA".Process.T_Glycol := "Tino".T_Glicole;                 // °C (simulata)
+	    
+	    // --- Control: setpoint e comandi agli attuatori ---
+	    "DB_OPCUA".Control.T_Setpoint := "PID_Temperatura".SetPointAttuale;    // °C, setpoint a rampa
+	    "DB_OPCUA".Control.P_Setpoint := "Pressione".P_AperturaSfiato;         // bar, soglia apertura sfiato
+	    "DB_OPCUA".Control.CoolingValveCmd := "DB_Process".AO.Valve_CoolingCmd; // %
+	    "DB_OPCUA".Control.VentValveCmd := "DB_Process"."DO".VentValveCmd;
+	    "DB_OPCUA".Control.CoolingPumpCmd := "DB_Process"."DO".CoolingPumpCmd;
+	    
+	    // --- Batch: dati del lotto ---
+	    "DB_OPCUA".Batch.BatchID := "DB_Process".Seq.BatchID;
+	    "DB_OPCUA".Batch.RecipeID := "DB_Process".Seq.RecipeID;
+	    "DB_OPCUA".Batch.PhaseID := "DB_Process".Seq.PhaseID;
+	    "DB_OPCUA".Batch.PhaseElapsedTime := "DB_Process".Seq.PhaseElapsedTime;  // s di processo
+	    "DB_OPCUA".Batch.BatchElapsedTime := "DB_Process".Seq.BatchElapsedTime;  // s di processo
+	    
+	    // --- Status: stato della macchina ---
+	    "DB_OPCUA".Status.Mode := "DB_Process".Seq.Mode;                 // 1 AUTO, 2 MAN, 3 STOP
+	    "DB_OPCUA".Status.AutoRunning := "Modi".ModoAuto AND "Sequenza".LottoInCorso;
+	    "DB_OPCUA".Status.ProcessReady := "Sequenza".ProcessReady;
+	    "DB_OPCUA".Status.AlarmActive := "Allarmi".AllarmeAttivo;
+	    "DB_OPCUA".Status.AlarmCode := "Allarmi".CodiceAllarme;
+	    
+	    // --- Alarms: allarmi principali ---
+	    "DB_OPCUA".Alarms.TemperatureHigh := "Allarmi".AL_TempFuoriLimite;
+	    "DB_OPCUA".Alarms.PressureHigh := "Allarmi".AL_PressioneHigh;
+	    "DB_OPCUA".Alarms.PressureHighHigh := "Allarmi".AL_PressioneHighHigh;
+	    "DB_OPCUA".Alarms.CoolingFault := "Allarmi".AL_PompaGlicole;
+	    "DB_OPCUA".Alarms.SensorFault := "Allarmi".AL_Sensore OR "Allarmi".AL_sensorePressione;
+	END_REGION
+	
+	REGION B. OPC UA -> PLC (comandi scrivibili)
+	    "DB_Process".Cmd.Start := "DB_OPCUA".Commands.Start;
+	    "DB_Process".Cmd.ReqStop := "DB_OPCUA".Commands.Stop;
+	    "DB_Process".Cmd.Ack := "DB_OPCUA".Commands.Ack;
+	    "DB_Process".Cmd.Reset := "DB_OPCUA".Commands.Reset;
+	    "DB_Process".Cmd.ReqAuto := "DB_OPCUA".Commands.ReqAuto;
+	    "DB_Process".Cmd.ReqMan := "DB_OPCUA".Commands.ReqMan;
+	    
+	    // la ricetta si puo' cambiare solo in STANDBY, mai durante un lotto
+	    IF "DB_Process".Seq.PhaseID = 0 THEN
+	        "DB_Recipe".SelectedID := "DB_OPCUA".Commands.RecipeID;
+	    END_IF;
+	END_REGION
+END_FUNCTION
+
+ORGANIZATION_BLOCK "OB_Cyclic100ms"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+
+BEGIN
+	REGION 1. IMPIANTO SIMULATO
+	    // Fa la parte del mondo fisico: legge i comandi in DB_Process (DO/AO),
+	    // aggiorna il tino e scrive misure (AI) e conferme (DI) in DB_Process.
+	    // Il lato controllo NON legge mai il tino direttamente, solo DB_Process.
+	    
+	    // --- Il tino: riceve i comandi del ciclo prima (come un impianto vero) ---
+	    "Tino"(T_Ambiente := "DB_Comandi".T_Ambiente,
+	           TempoCiclo_s := 0.1,                         // periodo OB30
+	           TimeScale := "DB_Comandi".ScalaTempo,
+	           ValvolaCaricoAperta := "DB_Process"."DO".InletValveCmd,
+	           ValvolaScaricoAperta := "DB_Process"."DO".OutletValveCmd,
+	           PompaGlicoleAccesa := "DB_Process"."DO".CoolingPumpCmd
+	           AND NOT "DB_Comandi".GuastoPompa,      // guasto: la pompa non gira
+	           ValvolaGlicole_pct := "DB_Process".AO.Valve_CoolingCmd,
+	           LievitoInoculato := "Sequenza".LievitoInoculato,   // il lievito è nel tino
+	           CaloreDistribuito := "DB_Comandi".CaloreExtra,    // perturbazione (test T2)
+	           ValvolaSfiatoAperta := "DB_Process"."DO".VentValveCmd
+	           AND NOT "DB_Comandi".GuastoValvolaSfiato, // guasto: sfiato bloccato chiuso
+	           MoltiplicatoreCO2 := "DB_Comandi".MoltiplicatoreCO2,           // test T3
+	           Reset := "DB_Comandi".ResetImpianto);
+	    
+	    // --- Sensori: le misure del tino vanno negli ingressi analogici ---
+	    // Con il guasto attivo il sensore legge il valore di prova invece di quello vero
+	    IF "DB_Comandi".GuastoSensoreT THEN
+	        "DB_Process".AI.T_Fermenter := "DB_Comandi".ValoreGuastoT;
+	    ELSE
+	        "DB_Process".AI.T_Fermenter := "Tino".T_Mosto;
+	    END_IF;
+	    
+	    IF "DB_Comandi".GuastoSensoreP THEN
+	        "DB_Process".AI.P_Fermenter := "DB_Comandi".ValoreGuastoP;
+	    ELSE
+	        "DB_Process".AI.P_Fermenter := "Tino".P_Tino;
+	    END_IF;
+	    
+	    "DB_Process".AI.Level := "Tino".Livello_pct;
+	    
+	    // --- Conferme degli attuatori: conferma = comando, salvo guasto ---
+	    // (nella realtà sono i contatti di ritorno di pompa e valvole)
+	    "DB_Process".DI.CoolingPump_Fbk := "DB_Process"."DO".CoolingPumpCmd
+	    AND NOT "DB_Comandi".GuastoPompa;
+	    "DB_Process".DI.InletValve_Fbk := "DB_Process"."DO".InletValveCmd;
+	    "DB_Process".DI.VentValve_Fbk := "DB_Process"."DO".VentValveCmd
+	    AND NOT "DB_Comandi".GuastoValvolaSfiato;
+	END_REGION
+	
+	
+	REGION 2. CONTROLLO
+	    // Il controllo legge solo DB_Process (AI, DI, Cmd, Man) e le uscite
+	    // degli altri blocchi; scrive i comandi in DB_Process (DO, AO).
+	    // Ordine: chi produce un dato prima di chi lo usa. Dove c'è un "cerchio"
+	    // (es. sequenza <-> allarmi) si usa il valore del ciclo prima (100 ms).
+	    
+	    // --- 2.1 Sequenza: fasi del lotto, PID_Enable, setpoint, richieste valvole ---
+	    "Sequenza"(Start := "DB_Process".Cmd.Start,
+	               AllarmeBloccante := "Allarmi".AllarmeBloccante,          // ciclo prima
+	               "dt" := 0.1 * "DB_Comandi".ScalaTempo,       // s di processo
+	               Reset := "DB_Process".Cmd.Reset,
+	               Stop := "Modi".Stop,                         // ciclo prima
+	               ModoAuto := "Modi".ModoAuto);                    // ciclo prima
+	    
+	    // --- 2.2 PID temperatura: comanda valvola e pompa del glicole ---
+	    "PID_Temperatura"(Abilita := "Sequenza".PID_Enable,
+	                      T_Misurata := "DB_Process".AI.T_Fermenter,
+	                      Setpoint := "Sequenza".SP_target,
+	                      ScalaTempo := "DB_Comandi".ScalaTempo,
+	                      Manuale := "Modi".Manuale,                    // ciclo prima
+	                      ValoreManuale_pct := "DB_Process".Man.CoolingValve_pct,
+	                      RampaMax_CxOra := "DB_Recipe".Active.RampaMax,       // dalla ricetta (°C/h)
+	                      MisuraNonValida := "Allarmi".AL_Sensore,              // ciclo prima
+	                      T_Emergenza := "DB_Comandi".T_Sicurezza,
+	                      ComandoPompaManuale := "DB_Process".Man.CoolingPump);
+	    
+	    // Il PID è l'unico a comandare il glicole
+	    "DB_Process".AO.Valve_CoolingCmd := "PID_Temperatura".UscitaValvola_pct;
+	    "DB_Process"."DO".CoolingPumpCmd := "PID_Temperatura".ComandoPompa;
+	    
+	    // --- 2.3 Controllo pressione: richiesta di sfiato e soglie ---
+	    // Non scrive la valvola: la richiesta (ComandoSfiato) va a FB_Modes
+	    "Pressione"(P_Misurata := "DB_Process".AI.P_Fermenter);
+	    
+	    // --- 2.4 Modi AUTO/MAN/STOP: unico a scrivere carico, scarico e sfiato ---
+	    // AUTO: ascolta sequenza e pressione; MAN: l'operatore (DB_Process.Man);
+	    // STOP: niente prodotto in movimento. Interblocchi attivi in ogni modo.
+	    "Modi"(ReqAuto := "DB_Process".Cmd.ReqAuto,
+	           ReqMan := "DB_Process".Cmd.ReqMan,
+	           ReqStop := "DB_Process".Cmd.ReqStop,
+	           Req_InletValve := "Sequenza".Req_InletValve,
+	           Req_OutletValve := "Sequenza".Req_OutletValve,
+	           Auto_VentValve := "Pressione".ComandoSfiato,
+	           PressioneHighHigh := "Pressione".PressioneHighHigh);
+	    
+	    // --- 2.5 Allarmi: guarda tutto, gestisce ACK/Reset, lampada e sirena ---
+	    "Allarmi"(T_Mosto := "DB_Process".AI.T_Fermenter,
+	              SP_Temperatura := "PID_Temperatura".SetPointAttuale,   // setpoint a rampa, non SP_target
+	              ControlloScostamento := "Sequenza".PID_Enable
+	              AND NOT "Modi".Manuale,            // in MAN il PID non regola
+	              T_MaxAssoluta := "DB_Comandi".T_Sicurezza,          // stesso valore del PID
+	              PressioneHigh := "Pressione".PressioneHigh,
+	              PressioneHighHigh := "Pressione".PressioneHighHigh,
+	              ComandoPompaGlicole := "DB_Process"."DO".CoolingPumpCmd,
+	              ConfermaPompaGlicole := "DB_Process".DI.CoolingPump_Fbk,
+	              ComandoValvolaCarico := "DB_Process"."DO".InletValveCmd,
+	              ConfermaValvolaCarico := "DB_Process".DI.InletValve_Fbk,
+	              ComandoValvolaSfiato := "DB_Process"."DO".VentValveCmd,
+	              ConfermaValvolaSfiato := "DB_Process".DI.VentValve_Fbk,
+	              Riconosci := "DB_Process".Cmd.Ack,
+	              Reset := "DB_Process".Cmd.Reset,
+	              P_Tino := "DB_Process".AI.P_Fermenter);
+	    
+	    // Lampada e sirena sul quadro
+	    "DB_Process"."DO".AlarmLamp := "Allarmi".Lampada;
+	    "DB_Process"."DO".AlarmHorn := "Allarmi".Sirena;
+	    
+	    // --- 2.6 Registro eventi: scrive nel diario cosa è cambiato ---
+	    "RegistroEventi"(AL_Scostamento := "Allarmi".AL_Scostamento,
+	                     AL_Sensore := "Allarmi".AL_Sensore,
+	                     AL_TempFuoriLimite := "Allarmi".AL_TempFuoriLimite,
+	                     AL_PressioneHigh := "Allarmi".AL_PressioneHigh,
+	                     AL_PressioneHighHigh := "Allarmi".AL_PressioneHighHigh,
+	                     AL_PompaGlicole := "Allarmi".AL_PompaGlicole,
+	                     AL_ValvolaCarico := "Allarmi".AL_ValvolaCarico,
+	                     AL_ValvolaSfiato := "Allarmi".AL_ValvolaSfiato,
+	                     AL_SensorePressione := "Allarmi".AL_sensorePressione,
+	                     Riconosci := "DB_Process".Cmd.Ack,          // stesso pulsante degli allarmi
+	                     CodiceAllarme := "Allarmi".CodiceAllarme,
+	                     T_Mosto := "DB_Process".AI.T_Fermenter,
+	                     P_Tino := "DB_Process".AI.P_Fermenter,
+	                     Setpoint := "PID_Temperatura".SetPointAttuale,
+	                     BatchID := "DB_Process".Seq.BatchID,
+	                     PhaseID := "DB_Process".Seq.PhaseID);
+	    
+	    // --- 2.7 Dati del lotto: campioni T/P, statistiche, verbale, eventi 10/11/12 ---
+	    "DatiLotto"(LottoInCorso := "Sequenza".LottoInCorso,
+	                BatchID := "DB_Process".Seq.BatchID,
+	                RecipeID := "DB_Process".Seq.RecipeID,
+	                T_Mosto := "DB_Process".AI.T_Fermenter,
+	                P_tino := "DB_Process".AI.P_Fermenter,
+	                Setpoint := "PID_Temperatura".SetPointAttuale,
+	                PhaseID := "DB_Process".Seq.PhaseID,
+	                ScalaTempo := "DB_Comandi".ScalaTempo,          // stesso tempo di processo
+	                AllarmeAttivo := "Allarmi".AllarmeAttivo,
+	                MisuraT_NonValida := "Allarmi".AL_Sensore,
+	                MisuraP_NonValida := "Allarmi".AL_sensorePressione);
+	    "FC_OPCUA"();
+	END_REGION
+	
+	
+	
+	
+	
+	
+END_ORGANIZATION_BLOCK
 
