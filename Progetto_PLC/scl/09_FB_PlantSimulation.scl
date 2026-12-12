@@ -53,6 +53,7 @@ VERSION : 0.1
       K_CALORE_LIEVITO : Real := 0.004;
       K_CO2 : Real := 0.0003;
       K_SFIATO : Real := 0.01;
+      LIV_FONDO : Real := 1.0;   // sotto questo livello il tino e' vuoto (deve essere uguale a LIV_VUOTO della sequenza)
    END_VAR
 
 
@@ -82,6 +83,11 @@ BEGIN
 	END_IF;
 	
 	#memLivello := LIMIT(MN := 0.0, IN := #memLivello, MX := #LIV_MAX);
+
+	// Scarico: l'ultimo fondo esce tutto, il tino resta vuoto davvero
+	IF #ValvolaScaricoAperta AND #memLivello <= #LIV_FONDO THEN
+	    #memLivello := 0.0;
+	END_IF;
 	
 	IF #memLivello <= 0.0 THEN
 	    #memDensita := #DENSITA_INIZIO;

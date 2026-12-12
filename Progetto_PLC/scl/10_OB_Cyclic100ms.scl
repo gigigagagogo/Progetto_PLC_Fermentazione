@@ -147,6 +147,8 @@ BEGIN
 	                AllarmeAttivo := "Allarmi".AllarmeAttivo,
 	                MisuraT_NonValida := "Allarmi".AL_Sensore,
 	                MisuraP_NonValida := "Allarmi".AL_sensorePressione);
+	    
+	    "FC_OPCUA"();   // copia i dati verso DB_OPCUA e prende i comandi da DB_OPCUA.Commands
 	END_REGION
 	
 	

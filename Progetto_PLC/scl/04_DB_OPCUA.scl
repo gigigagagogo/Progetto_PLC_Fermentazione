@@ -3,7 +3,53 @@
 VERSION : 0.1
 NON_RETAIN
    VAR 
+      Process { ExternalWritable := 'False'} : Struct
+         T_Fermenter { ExternalWritable := 'False'} : Real;
+         P_Fermenter { ExternalWritable := 'False'} : Real;
+         Level { ExternalWritable := 'False'} : Real;
+         T_Glycol { ExternalWritable := 'False'} : Real;
+      END_STRUCT;
+      Control { ExternalWritable := 'False'} : Struct
+         T_Setpoint { ExternalWritable := 'False'} : Real;
+         P_Setpoint { ExternalWritable := 'False'} : Real;
+         CoolingValveCmd { ExternalWritable := 'False'} : Real;
+         VentValveCmd { ExternalWritable := 'False'} : Bool;
+         CoolingPumpCmd { ExternalWritable := 'False'} : Bool;
+      END_STRUCT;
+      Batch { ExternalWritable := 'False'} : Struct
+         BatchID { ExternalWritable := 'False'} : Int;
+         RecipeID { ExternalWritable := 'False'} : Int;
+         PhaseID { ExternalWritable := 'False'} : Int;
+         PhaseElapsedTime { ExternalWritable := 'False'} : Real;
+         BatchElapsedTime { ExternalWritable := 'False'} : Real;
+      END_STRUCT;
+      Status { ExternalWritable := 'False'} : Struct
+         Mode { ExternalWritable := 'False'} : Int;
+         AlarmCode { ExternalWritable := 'False'} : Int;
+         AutoRunning { ExternalWritable := 'False'} : Bool;
+         ProcessReady { ExternalWritable := 'False'} : Bool;
+         AlarmActive { ExternalWritable := 'False'} : Bool;
+      END_STRUCT;
+      Alarms { ExternalWritable := 'False'} : Struct
+         TemperatureHigh { ExternalWritable := 'False'} : Bool;
+         PressureHigh { ExternalWritable := 'False'} : Bool;
+         PressureHighHigh { ExternalWritable := 'False'} : Bool;
+         CoolingFault { ExternalWritable := 'False'} : Bool;
+         SensorFault { ExternalWritable := 'False'} : Bool;
+      END_STRUCT;
+      Commands : Struct
+         Start : Bool;
+         Stop : Bool;
+         Ack : Bool;
+         Reset : Bool;
+         ReqAuto : Bool;
+         ReqMan : Bool;
+         RecipeID : Int;
+      END_STRUCT;
    END_VAR
 
+
 BEGIN
+
 END_DATA_BLOCK
+

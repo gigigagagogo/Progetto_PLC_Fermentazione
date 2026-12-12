@@ -1,0 +1,62 @@
+﻿FUNCTION "FC_OPCUA" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+
+BEGIN
+	// =====================================================================
+	// FC_OPCUA: interfaccia verso il server OPC UA
+	// A) processo -> DB_OPCUA  (gruppi in sola lettura)
+	// B) DB_OPCUA.Commands -> DB_Process.Cmd  (unico gruppo scrivibile)
+	// =====================================================================
+	
+	REGION A. PROCESSO -> OPC UA (sola lettura)
+	    // --- Process: misure ---
+	    "DB_OPCUA".Process.T_Fermenter := "DB_Process".AI.T_Fermenter;   // °C
+	    "DB_OPCUA".Process.P_Fermenter := "DB_Process".AI.P_Fermenter;   // bar
+	    "DB_OPCUA".Process.Level := "DB_Process".AI.Level;               // %
+	    "DB_OPCUA".Process.T_Glycol := "Tino".T_Glicole;                 // °C (simulata)
+	    
+	    // --- Control: setpoint e comandi agli attuatori ---
+	    "DB_OPCUA".Control.T_Setpoint := "PID_Temperatura".SetPointAttuale;    // °C, setpoint a rampa
+	    "DB_OPCUA".Control.P_Setpoint := "Pressione".P_AperturaSfiato;         // bar, soglia apertura sfiato
+	    "DB_OPCUA".Control.CoolingValveCmd := "DB_Process".AO.Valve_CoolingCmd; // %
+	    "DB_OPCUA".Control.VentValveCmd := "DB_Process"."DO".VentValveCmd;
+	    "DB_OPCUA".Control.CoolingPumpCmd := "DB_Process"."DO".CoolingPumpCmd;
+	    
+	    // --- Batch: dati del lotto ---
+	    "DB_OPCUA".Batch.BatchID := "DB_Process".Seq.BatchID;
+	    "DB_OPCUA".Batch.RecipeID := "DB_Process".Seq.RecipeID;
+	    "DB_OPCUA".Batch.PhaseID := "DB_Process".Seq.PhaseID;
+	    "DB_OPCUA".Batch.PhaseElapsedTime := "DB_Process".Seq.PhaseElapsedTime;  // s di processo
+	    "DB_OPCUA".Batch.BatchElapsedTime := "DB_Process".Seq.BatchElapsedTime;  // s di processo
+	    
+	    // --- Status: stato della macchina ---
+	    "DB_OPCUA".Status.Mode := "DB_Process".Seq.Mode;                 // 1 AUTO, 2 MAN, 3 STOP
+	    "DB_OPCUA".Status.AutoRunning := "Modi".ModoAuto AND "Sequenza".LottoInCorso;
+	    "DB_OPCUA".Status.ProcessReady := "Sequenza".ProcessReady;
+	    "DB_OPCUA".Status.AlarmActive := "Allarmi".AllarmeAttivo;
+	    "DB_OPCUA".Status.AlarmCode := "Allarmi".CodiceAllarme;
+	    
+	    // --- Alarms: allarmi principali ---
+	    "DB_OPCUA".Alarms.TemperatureHigh := "Allarmi".AL_TempFuoriLimite;
+	    "DB_OPCUA".Alarms.PressureHigh := "Allarmi".AL_PressioneHigh;
+	    "DB_OPCUA".Alarms.PressureHighHigh := "Allarmi".AL_PressioneHighHigh;
+	    "DB_OPCUA".Alarms.CoolingFault := "Allarmi".AL_PompaGlicole;
+	    "DB_OPCUA".Alarms.SensorFault := "Allarmi".AL_Sensore OR "Allarmi".AL_sensorePressione;
+	END_REGION
+	
+	REGION B. OPC UA -> PLC (comandi scrivibili)
+	    "DB_Process".Cmd.Start := "DB_OPCUA".Commands.Start;
+	    "DB_Process".Cmd.ReqStop := "DB_OPCUA".Commands.Stop;
+	    "DB_Process".Cmd.Ack := "DB_OPCUA".Commands.Ack;
+	    "DB_Process".Cmd.Reset := "DB_OPCUA".Commands.Reset;
+	    "DB_Process".Cmd.ReqAuto := "DB_OPCUA".Commands.ReqAuto;
+	    "DB_Process".Cmd.ReqMan := "DB_OPCUA".Commands.ReqMan;
+	    
+	    // la ricetta si puo' cambiare solo in STANDBY, mai durante un lotto
+	    IF "DB_Process".Seq.PhaseID = 0 THEN
+	        "DB_Recipe".SelectedID := "DB_OPCUA".Commands.RecipeID;
+	    END_IF;
+	END_REGION
+END_FUNCTION
+
