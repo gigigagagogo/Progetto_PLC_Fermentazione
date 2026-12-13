@@ -1,0 +1,19 @@
+{
+ "n": 239,
+ "dur": 239.08,
+ "diffs": {
+  "Process.T_Fermenter": 0.002838134765625,
+  "Process.P_Fermenter": 0.0,
+  "Process.Level": 0.5,
+  "Control.CoolingValveCmd": 0.0016562342643737793,
+  "Control.VentValveCmd": 0.0,
+  "Control.CoolingPumpCmd": 0.0,
+  "Batch.PhaseID": 0.0,
+  "Batch.BatchID": 0.0
+ },
+ "t_errore": [
+  156.59
+ ],
+ "level_max": 80.0,
+ "Tmin": 19.9915714263916
+}
