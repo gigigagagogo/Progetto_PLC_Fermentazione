@@ -216,6 +216,7 @@ VERSION : 0.1
       SetpointRaggiunto { S7_SetPoint := 'True'} : Bool;
       memLievito : Bool;
       StartEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      ResetCicloPrima : Bool;   // Reset del ciclo prima: AllarmeBloccante arriva da FB_Alarms con un ciclo di ritardo
    END_VAR
 
    VAR_TEMP 
@@ -407,13 +408,17 @@ BEGIN
 	        #DisponibileTrasferimento := FALSE;
 	        #PID_Enable := TRUE;
 	        
-	        IF #ResetEdge.Q AND NOT #AllarmeBloccante THEN
+	        // il Reset vale anche se arrivato nel ciclo prima: in quel ciclo FB_Alarms ha appena cancellato gli allarmi
+	        IF (#ResetEdge.Q OR #ResetCicloPrima) AND NOT #AllarmeBloccante THEN
 	            #State := #PH_STANDBY;
 	        END_IF;
 	        
 	    ELSE
 	        #State := #PH_ERRORE;                         // valore non previsto
 	END_CASE;
+	
+	// il Reset si ricorda per un solo ciclo: se la causa dell'allarme c'e' ancora, non resta in memoria
+	#ResetCicloPrima := #ResetEdge.Q;
 	
 	// Aggiornamento fase corrente
 	"DB_Process".Seq.PhaseID := #State;
@@ -1847,7 +1852,11 @@ BEGIN
 	                      Manuale := "Modi".Manuale,                    // ciclo prima
 	                      ValoreManuale_pct := "DB_Process".Man.CoolingValve_pct,
 	                      RampaMax_CxOra := "DB_Recipe".Active.RampaMax,       // dalla ricetta (°C/h)
-	                      MisuraNonValida := "Allarmi".AL_Sensore,              // ciclo prima
+	                      // misura non valida subito, appena esce dal campo del sensore (-20..100 C):
+	                      // il PID si congela sull'ultima uscita buona senza aspettare i 2 s dell'allarme
+	                      MisuraNonValida := "Allarmi".AL_Sensore                // ciclo prima
+	                      OR "DB_Process".AI.T_Fermenter < -20.0
+	                      OR "DB_Process".AI.T_Fermenter > 100.0,
 	                      T_Emergenza := "DB_Comandi".T_Sicurezza,
 	                      ComandoPompaManuale := "DB_Process".Man.CoolingPump);
 	    
