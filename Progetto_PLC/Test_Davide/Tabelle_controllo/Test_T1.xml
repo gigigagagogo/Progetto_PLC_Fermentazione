@@ -2,7 +2,7 @@
 <Document>
   <Engineering version="V16" />
   <DocumentInfo>
-    <Created>2026-12-13T19:05:27.9909109Z</Created>
+    <Created>2026-12-14T09:49:31.171609Z</Created>
     <ExportSetting>None</ExportSetting>
     <InstalledProducts>
       <Product>
@@ -77,6 +77,7 @@
       <SW.WatchAndForceTables.PlcWatchTableEntry ID="7" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Bool</DisplayFormat>
+          <ModifyValue>FALSE</ModifyValue>
           <Name>"DB_OPCUA".Commands.Reset</Name>
         </AttributeList>
         <ObjectList>
@@ -114,8 +115,8 @@
       <SW.WatchAndForceTables.PlcWatchTableEntry ID="D" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Bool</DisplayFormat>
-          <ModifyValue>FALSE</ModifyValue>
-          <Name>"DB_Process".DI.InoculoRichiesta</Name>
+          <ModifyValue>TRUE</ModifyValue>
+          <Name>"DB_Process".DI.Consenso_Carico</Name>
         </AttributeList>
         <ObjectList>
           <MultilingualText ID="E" CompositionName="Comment">
@@ -123,7 +124,7 @@
               <MultilingualTextItem ID="F" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
-                  <Text>impulso a tino pieno: inoculo</Text>
+                  <Text>consenso al carico: linea del mosto pronta</Text>
                 </AttributeList>
               </MultilingualTextItem>
             </ObjectList>
@@ -133,13 +134,88 @@
       <SW.WatchAndForceTables.PlcWatchTableEntry ID="10" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Bool</DisplayFormat>
-          <ModifyValue>FALSE</ModifyValue>
-          <Name>"DB_Process".DI.Consenso_Trasferimento</Name>
+          <Name>"DB_Process".DO.InletValveCmd</Name>
         </AttributeList>
         <ObjectList>
           <MultilingualText ID="11" CompositionName="Comment">
             <ObjectList>
               <MultilingualTextItem ID="12" CompositionName="Items">
+                <AttributeList>
+                  <Culture>it-IT</Culture>
+                  <Text>comando reale della valvola di carico</Text>
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+        </ObjectList>
+      </SW.WatchAndForceTables.PlcWatchTableEntry>
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="13" CompositionName="Entries">
+        <AttributeList>
+          <DisplayFormat>Bool</DisplayFormat>
+          <ModifyValue>FALSE</ModifyValue>
+          <Name>"DB_OPCUA".Commands.ReqMan</Name>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="14" CompositionName="Comment">
+            <ObjectList>
+              <MultilingualTextItem ID="15" CompositionName="Items">
+                <AttributeList>
+                  <Culture>it-IT</Culture>
+                  <Text>impulso: modalita MAN</Text>
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+        </ObjectList>
+      </SW.WatchAndForceTables.PlcWatchTableEntry>
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="16" CompositionName="Entries">
+        <AttributeList>
+          <DisplayFormat>Bool</DisplayFormat>
+          <ModifyValue>FALSE</ModifyValue>
+          <Name>"DB_Process".Man.InletValve</Name>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="17" CompositionName="Comment">
+            <ObjectList>
+              <MultilingualTextItem ID="18" CompositionName="Items">
+                <AttributeList>
+                  <Culture>it-IT</Culture>
+                  <Text>richiesta manuale di carico</Text>
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+        </ObjectList>
+      </SW.WatchAndForceTables.PlcWatchTableEntry>
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="19" CompositionName="Entries">
+        <AttributeList>
+          <DisplayFormat>Bool</DisplayFormat>
+          <ModifyValue>FALSE</ModifyValue>
+          <Name>"DB_Process".DI.InoculoRichiesta</Name>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="1A" CompositionName="Comment">
+            <ObjectList>
+              <MultilingualTextItem ID="1B" CompositionName="Items">
+                <AttributeList>
+                  <Culture>it-IT</Culture>
+                  <Text>impulso a tino pieno: inoculo</Text>
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+        </ObjectList>
+      </SW.WatchAndForceTables.PlcWatchTableEntry>
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="1C" CompositionName="Entries">
+        <AttributeList>
+          <DisplayFormat>Bool</DisplayFormat>
+          <ModifyValue>TRUE</ModifyValue>
+          <Name>"DB_Process".DI.Consenso_Trasferimento</Name>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="1D" CompositionName="Comment">
+            <ObjectList>
+              <MultilingualTextItem ID="1E" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>TRUE in FINE: apre lo scarico</Text>
@@ -149,15 +225,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="13" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="1F" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>DEC_signed</DisplayFormat>
           <Name>"DB_Process".Seq.Mode</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="14" CompositionName="Comment">
+          <MultilingualText ID="20" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="15" CompositionName="Items">
+              <MultilingualTextItem ID="21" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>1 AUTO, 2 MAN, 3 STOP</Text>
@@ -167,15 +243,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="16" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="22" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>DEC_signed</DisplayFormat>
           <Name>"DB_Process".Seq.PhaseID</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="17" CompositionName="Comment">
+          <MultilingualText ID="23" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="18" CompositionName="Items">
+              <MultilingualTextItem ID="24" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>0 STANDBY 1 CARICO 2 FERM 3 FINALE 4 FINE 5 ERRORE</Text>
@@ -185,15 +261,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="19" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="25" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Float</DisplayFormat>
           <Name>"DB_Process".Seq.PhaseElapsedTime</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="1A" CompositionName="Comment">
+          <MultilingualText ID="26" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="1B" CompositionName="Items">
+              <MultilingualTextItem ID="27" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>s di processo nella fase</Text>
@@ -203,15 +279,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="1C" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="28" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>DEC_signed</DisplayFormat>
           <Name>"DB_Process".Seq.ErrorCode</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="1D" CompositionName="Comment">
+          <MultilingualText ID="29" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="1E" CompositionName="Items">
+              <MultilingualTextItem ID="2A" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>10/11 carico, 20 ferm, 30/31 finale, 99 stop</Text>
@@ -221,15 +297,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="1F" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="2B" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>DEC_signed</DisplayFormat>
           <Name>"Sequenza".NotReadyCode</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="20" CompositionName="Comment">
+          <MultilingualText ID="2C" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="21" CompositionName="Items">
+              <MultilingualTextItem ID="2D" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>0 pronto, 1 non AUTO, 2 allarme, 3 serbatoio, 4 ricetta</Text>
@@ -239,15 +315,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="22" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="2E" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Bool</DisplayFormat>
           <Name>"Sequenza".InoculoAbilitato</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="23" CompositionName="Comment">
+          <MultilingualText ID="2F" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="24" CompositionName="Items">
+              <MultilingualTextItem ID="30" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>TRUE = si puo dare l inoculo</Text>
@@ -257,15 +333,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="25" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="31" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Float</DisplayFormat>
           <Name>"DB_Process".AI.Level</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="26" CompositionName="Comment">
+          <MultilingualText ID="32" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="27" CompositionName="Items">
+              <MultilingualTextItem ID="33" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>% livello</Text>
@@ -275,15 +351,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="28" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="34" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Float</DisplayFormat>
           <Name>"DB_Process".AI.T_Fermenter</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="29" CompositionName="Comment">
+          <MultilingualText ID="35" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="2A" CompositionName="Items">
+              <MultilingualTextItem ID="36" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>C temperatura mosto</Text>
@@ -293,15 +369,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="2B" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="37" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Float</DisplayFormat>
           <Name>"DB_Process".AI.P_Fermenter</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="2C" CompositionName="Comment">
+          <MultilingualText ID="38" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="2D" CompositionName="Items">
+              <MultilingualTextItem ID="39" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>bar pressione</Text>
@@ -311,15 +387,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="2E" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="3A" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Float</DisplayFormat>
           <Name>"PID_Temperatura".SetPointAttuale</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="2F" CompositionName="Comment">
+          <MultilingualText ID="3B" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="30" CompositionName="Items">
+              <MultilingualTextItem ID="3C" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>C setpoint dopo la rampa</Text>
@@ -329,15 +405,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="31" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="3D" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Float</DisplayFormat>
           <Name>"DB_Process".AO.Valve_CoolingCmd</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="32" CompositionName="Comment">
+          <MultilingualText ID="3E" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="33" CompositionName="Items">
+              <MultilingualTextItem ID="3F" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>% valvola glicole</Text>
@@ -347,15 +423,15 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="34" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="40" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>DEC_signed</DisplayFormat>
           <Name>"Allarmi".CodiceAllarme</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="35" CompositionName="Comment">
+          <MultilingualText ID="41" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="36" CompositionName="Items">
+              <MultilingualTextItem ID="42" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>0 nessuno, altrimenti il piu grave</Text>
@@ -365,16 +441,16 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="37" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="43" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Float</DisplayFormat>
           <ModifyValue>7200.0</ModifyValue>
           <Name>"DB_Recipe".Recipes[0].Durata_Ferm</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="38" CompositionName="Comment">
+          <MultilingualText ID="44" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="39" CompositionName="Items">
+              <MultilingualTextItem ID="45" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>comanda 7200 prima dello START</Text>
@@ -384,16 +460,16 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="3A" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="46" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Float</DisplayFormat>
           <ModifyValue>3600.0</ModifyValue>
           <Name>"DB_Recipe".Recipes[0].Durata_Finale</Name>
         </AttributeList>
         <ObjectList>
-          <MultilingualText ID="3B" CompositionName="Comment">
+          <MultilingualText ID="47" CompositionName="Comment">
             <ObjectList>
-              <MultilingualTextItem ID="3C" CompositionName="Items">
+              <MultilingualTextItem ID="48" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text>comanda 3600 prima dello START</Text>
@@ -403,82 +479,10 @@
           </MultilingualText>
         </ObjectList>
       </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="3D" CompositionName="Entries">
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="49" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>DEC_signed</DisplayFormat>
           <Name>"DB_Lotto".UltimoLotto.BatchID</Name>
-        </AttributeList>
-        <ObjectList>
-          <MultilingualText ID="3E" CompositionName="Comment">
-            <ObjectList>
-              <MultilingualTextItem ID="3F" CompositionName="Items">
-                <AttributeList>
-                  <Culture>it-IT</Culture>
-                  <Text />
-                </AttributeList>
-              </MultilingualTextItem>
-            </ObjectList>
-          </MultilingualText>
-        </ObjectList>
-      </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="40" CompositionName="Entries">
-        <AttributeList>
-          <DisplayFormat>Float</DisplayFormat>
-          <Name>"DB_Lotto".UltimoLotto.Durata_h</Name>
-        </AttributeList>
-        <ObjectList>
-          <MultilingualText ID="41" CompositionName="Comment">
-            <ObjectList>
-              <MultilingualTextItem ID="42" CompositionName="Items">
-                <AttributeList>
-                  <Culture>it-IT</Culture>
-                  <Text />
-                </AttributeList>
-              </MultilingualTextItem>
-            </ObjectList>
-          </MultilingualText>
-        </ObjectList>
-      </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="43" CompositionName="Entries">
-        <AttributeList>
-          <DisplayFormat>Float</DisplayFormat>
-          <Name>"DB_Lotto".UltimoLotto.T_Min</Name>
-        </AttributeList>
-        <ObjectList>
-          <MultilingualText ID="44" CompositionName="Comment">
-            <ObjectList>
-              <MultilingualTextItem ID="45" CompositionName="Items">
-                <AttributeList>
-                  <Culture>it-IT</Culture>
-                  <Text />
-                </AttributeList>
-              </MultilingualTextItem>
-            </ObjectList>
-          </MultilingualText>
-        </ObjectList>
-      </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="46" CompositionName="Entries">
-        <AttributeList>
-          <DisplayFormat>Float</DisplayFormat>
-          <Name>"DB_Lotto".UltimoLotto.T_Max</Name>
-        </AttributeList>
-        <ObjectList>
-          <MultilingualText ID="47" CompositionName="Comment">
-            <ObjectList>
-              <MultilingualTextItem ID="48" CompositionName="Items">
-                <AttributeList>
-                  <Culture>it-IT</Culture>
-                  <Text />
-                </AttributeList>
-              </MultilingualTextItem>
-            </ObjectList>
-          </MultilingualText>
-        </ObjectList>
-      </SW.WatchAndForceTables.PlcWatchTableEntry>
-      <SW.WatchAndForceTables.PlcWatchTableEntry ID="49" CompositionName="Entries">
-        <AttributeList>
-          <DisplayFormat>Float</DisplayFormat>
-          <Name>"DB_Lotto".UltimoLotto.T_Media</Name>
         </AttributeList>
         <ObjectList>
           <MultilingualText ID="4A" CompositionName="Comment">
@@ -496,7 +500,7 @@
       <SW.WatchAndForceTables.PlcWatchTableEntry ID="4C" CompositionName="Entries">
         <AttributeList>
           <DisplayFormat>Float</DisplayFormat>
-          <Name>"DB_Lotto".UltimoLotto.P_Max</Name>
+          <Name>"DB_Lotto".UltimoLotto.Durata_h</Name>
         </AttributeList>
         <ObjectList>
           <MultilingualText ID="4D" CompositionName="Comment">
@@ -513,8 +517,8 @@
       </SW.WatchAndForceTables.PlcWatchTableEntry>
       <SW.WatchAndForceTables.PlcWatchTableEntry ID="4F" CompositionName="Entries">
         <AttributeList>
-          <DisplayFormat>DEC_signed</DisplayFormat>
-          <Name>"DB_Lotto".UltimoLotto.NumeroAllarmi</Name>
+          <DisplayFormat>Float</DisplayFormat>
+          <Name>"DB_Lotto".UltimoLotto.T_Min</Name>
         </AttributeList>
         <ObjectList>
           <MultilingualText ID="50" CompositionName="Comment">
@@ -531,8 +535,8 @@
       </SW.WatchAndForceTables.PlcWatchTableEntry>
       <SW.WatchAndForceTables.PlcWatchTableEntry ID="52" CompositionName="Entries">
         <AttributeList>
-          <DisplayFormat>DEC_signed</DisplayFormat>
-          <Name>"DB_Lotto".UltimoLotto.NumeroCampioni</Name>
+          <DisplayFormat>Float</DisplayFormat>
+          <Name>"DB_Lotto".UltimoLotto.T_Max</Name>
         </AttributeList>
         <ObjectList>
           <MultilingualText ID="53" CompositionName="Comment">
@@ -549,8 +553,8 @@
       </SW.WatchAndForceTables.PlcWatchTableEntry>
       <SW.WatchAndForceTables.PlcWatchTableEntry ID="55" CompositionName="Entries">
         <AttributeList>
-          <DisplayFormat>DEC_signed</DisplayFormat>
-          <Name>"DB_Alarms".NumeroEventi</Name>
+          <DisplayFormat>Float</DisplayFormat>
+          <Name>"DB_Lotto".UltimoLotto.T_Media</Name>
         </AttributeList>
         <ObjectList>
           <MultilingualText ID="56" CompositionName="Comment">
@@ -567,13 +571,85 @@
       </SW.WatchAndForceTables.PlcWatchTableEntry>
       <SW.WatchAndForceTables.PlcWatchTableEntry ID="58" CompositionName="Entries">
         <AttributeList>
-          <DisplayFormat>DEC_signed</DisplayFormat>
-          <Name>"DB_Alarms".UltimoEvento.TipoEvento</Name>
+          <DisplayFormat>Float</DisplayFormat>
+          <Name>"DB_Lotto".UltimoLotto.P_Max</Name>
         </AttributeList>
         <ObjectList>
           <MultilingualText ID="59" CompositionName="Comment">
             <ObjectList>
               <MultilingualTextItem ID="5A" CompositionName="Items">
+                <AttributeList>
+                  <Culture>it-IT</Culture>
+                  <Text />
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+        </ObjectList>
+      </SW.WatchAndForceTables.PlcWatchTableEntry>
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="5B" CompositionName="Entries">
+        <AttributeList>
+          <DisplayFormat>DEC_signed</DisplayFormat>
+          <Name>"DB_Lotto".UltimoLotto.NumeroAllarmi</Name>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="5C" CompositionName="Comment">
+            <ObjectList>
+              <MultilingualTextItem ID="5D" CompositionName="Items">
+                <AttributeList>
+                  <Culture>it-IT</Culture>
+                  <Text />
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+        </ObjectList>
+      </SW.WatchAndForceTables.PlcWatchTableEntry>
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="5E" CompositionName="Entries">
+        <AttributeList>
+          <DisplayFormat>DEC_signed</DisplayFormat>
+          <Name>"DB_Lotto".UltimoLotto.NumeroCampioni</Name>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="5F" CompositionName="Comment">
+            <ObjectList>
+              <MultilingualTextItem ID="60" CompositionName="Items">
+                <AttributeList>
+                  <Culture>it-IT</Culture>
+                  <Text />
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+        </ObjectList>
+      </SW.WatchAndForceTables.PlcWatchTableEntry>
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="61" CompositionName="Entries">
+        <AttributeList>
+          <DisplayFormat>DEC_signed</DisplayFormat>
+          <Name>"DB_Alarms".NumeroEventi</Name>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="62" CompositionName="Comment">
+            <ObjectList>
+              <MultilingualTextItem ID="63" CompositionName="Items">
+                <AttributeList>
+                  <Culture>it-IT</Culture>
+                  <Text />
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+        </ObjectList>
+      </SW.WatchAndForceTables.PlcWatchTableEntry>
+      <SW.WatchAndForceTables.PlcWatchTableEntry ID="64" CompositionName="Entries">
+        <AttributeList>
+          <DisplayFormat>DEC_signed</DisplayFormat>
+          <Name>"DB_Alarms".UltimoEvento.TipoEvento</Name>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="65" CompositionName="Comment">
+            <ObjectList>
+              <MultilingualTextItem ID="66" CompositionName="Items">
                 <AttributeList>
                   <Culture>it-IT</Culture>
                   <Text />
