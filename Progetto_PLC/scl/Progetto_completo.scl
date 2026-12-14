@@ -129,7 +129,7 @@ BEGIN
    Recipes[1].SP_Finale := 15.0;
    Recipes[1].Durata_Finale := 172800.0;
    Recipes[1].RampaMax := 1.0;
-   Recipes[1].Timeout_Carico := 14400.0;
+   Recipes[1].Timeout_Carico := 43200.0;   // 12 h: la rampa di 1 °C/h da 20-22 °C alla finestra di inoculo 8-12 °C richiede 8-10 h
 
 END_DATA_BLOCK
 
