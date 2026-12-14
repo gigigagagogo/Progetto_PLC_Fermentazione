@@ -430,6 +430,26 @@ BEGIN
 	        #State := #PH_ERRORE;                         // valore non previsto
 	END_CASE;
 	
+	// avanzamento della fase in % (0 se la durata della ricetta non e' valida); in ERRORE resta l'ultimo valore
+	IF #State = #PH_FERM THEN
+	    IF "DB_Recipe".Active.Durata_Ferm > 0.0 THEN
+	        "DB_Process".Seq.PhaseProgress := LIMIT(MN := 0.0, IN := 100.0 * "DB_Process".Seq.PhaseElapsedTime / "DB_Recipe".Active.Durata_Ferm, MX := 100.0);
+	    ELSE
+	        "DB_Process".Seq.PhaseProgress := 0.0;
+	    END_IF;
+	ELSIF #State = #PH_FINALE THEN
+	    // finche' il setpoint finale non e' raggiunto la durata non conta
+	    IF #SetpointRaggiunto AND "DB_Recipe".Active.Durata_Finale > 0.0 THEN
+	        "DB_Process".Seq.PhaseProgress := LIMIT(MN := 0.0, IN := 100.0 * "DB_Process".Seq.PhaseElapsedTime / "DB_Recipe".Active.Durata_Finale, MX := 100.0);
+	    ELSE
+	        "DB_Process".Seq.PhaseProgress := 0.0;
+	    END_IF;
+	ELSIF #State = #PH_FINE THEN
+	    "DB_Process".Seq.PhaseProgress := 100.0;
+	ELSIF #State <> #PH_ERRORE THEN
+	    "DB_Process".Seq.PhaseProgress := 0.0;      // STANDBY e CARICO
+	END_IF;
+	
 	// il Reset si ricorda per un solo ciclo: se la causa dell'allarme c'e' ancora, non resta in memoria
 	#ResetCicloPrima := #ResetEdge.Q;
 	
