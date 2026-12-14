@@ -398,7 +398,14 @@ BEGIN
 	        #Req_OutletValve := "DB_Process".DI.Consenso_Trasferimento
 	        AND "DB_Process".AI.Level > #LIV_VUOTO;
 	        
-	        IF "DB_Process".AI.Level <= #LIV_VUOTO THEN
+	        // l'allarme ha la priorita' sul ritorno in STANDBY a tino vuoto
+	        IF #AllarmeBloccante THEN
+	            "DB_Process".Seq.ErrorCode := 40;           // allarme bloccante in fase FINE
+	            #Req_OutletValve := FALSE;
+	            #DisponibileTrasferimento := FALSE;
+	            #ProcessoCompletato := FALSE;
+	            #State := #PH_ERRORE;
+	        ELSIF "DB_Process".AI.Level <= #LIV_VUOTO THEN
 	            #Req_OutletValve := FALSE;
 	            #DisponibileTrasferimento := FALSE;
 	            #ProcessoCompletato := FALSE;
