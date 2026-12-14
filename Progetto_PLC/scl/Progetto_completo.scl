@@ -152,8 +152,8 @@ VERSION : 0.1
 NON_RETAIN
    VAR RETAIN
       Registro { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : Array[0..49] of "typeEvento";
-      Indice { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'True'} : Int;
-      NumeroEventi { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : DInt;
+      Indice { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'True'} : Int;   // posizione in cui va scritta la prossima riga di Registro (0..49, buffer circolare)
+      NumeroEventi { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : DInt;   // totale degli eventi scritti: continua a crescere anche quando Indice riparte da 0
       UltimoEvento { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : "typeEvento";
    END_VAR
 
@@ -1228,7 +1228,8 @@ BEGIN
 	"DB_Alarms".Registro["DB_Alarms".Indice] := #Riga;
 	"DB_Alarms".UltimoEvento := #Riga;
 	
-	"DB_Alarms".NumeroEventi := "DB_Alarms".Indice + 1;
+	// totale degli eventi scritti; Indice e' invece la posizione nel buffer circolare
+	"DB_Alarms".NumeroEventi := "DB_Alarms".NumeroEventi + 1;
 	
 	"DB_Alarms".Indice := "DB_Alarms".Indice + 1;
 	IF "DB_Alarms".Indice > 49 THEN

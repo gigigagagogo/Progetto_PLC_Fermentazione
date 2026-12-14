@@ -4,8 +4,8 @@ VERSION : 0.1
 NON_RETAIN
    VAR RETAIN
       Registro { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : Array[0..49] of "typeEvento";
-      Indice { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'True'} : Int;
-      NumeroEventi { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : DInt;
+      Indice { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'True'} : Int;   // posizione in cui va scritta la prossima riga di Registro (0..49, buffer circolare)
+      NumeroEventi { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : DInt;   // totale degli eventi scritti: continua a crescere anche quando Indice riparte da 0
       UltimoEvento { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : "typeEvento";
    END_VAR
 

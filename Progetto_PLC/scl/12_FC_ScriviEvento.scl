@@ -44,7 +44,8 @@ BEGIN
 	"DB_Alarms".Registro["DB_Alarms".Indice] := #Riga;
 	"DB_Alarms".UltimoEvento := #Riga;
 	
-	"DB_Alarms".NumeroEventi := "DB_Alarms".Indice + 1;
+	// totale degli eventi scritti; Indice e' invece la posizione nel buffer circolare
+	"DB_Alarms".NumeroEventi := "DB_Alarms".NumeroEventi + 1;
 	
 	"DB_Alarms".Indice := "DB_Alarms".Indice + 1;
 	IF "DB_Alarms".Indice > 49 THEN
