@@ -1,0 +1,107 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- codifica, lingua, font -------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{microtype}
+
+% --- impaginazione ------------------------------------------------------------
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\setstretch{1.08}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+
+% --- tabelle, figure, didascalie ----------------------------------------------
+\usepackage{graphicx}
+\graphicspath{{figure/}{../Prove_finali/}}
+\usepackage{float}
+\usepackage{placeins}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{totalnumber}{5}
+\setcounter{topnumber}{3}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=endash,justification=centering}
+\captionsetup[table]{position=top,skip=4pt}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.4em,topsep=0.2em}
+
+% --- matematica e disegni -----------------------------------------------------
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit}
+
+% --- codice ---------------------------------------------------------------------
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,
+        frame=single,rulecolor=\color{black!25},xleftmargin=0.5em,xrightmargin=0.5em,
+        literate={à}{{\`a}}1 {è}{{\`e}}1 {é}{{\'e}}1 {ì}{{\`i}}1 {ò}{{\`o}}1 {ù}{{\`u}}1}
+
+% --- metadati del PDF ------------------------------------------------------------
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Progetto 06 - Controllo della fase di fermentazione della birra},
+  pdfauthor={Davide Fejzulla, Robert Bararu},
+  pdfsubject={Relazione di progetto - Corso di PLC e SCADA},
+  pdfkeywords={PLC, S7-1500, SCL, OPC UA, fermentazione},
+  pdfcreator={LaTeX},
+  pdfproducer={pdfTeX}
+}
+
+% --- comandi di comodo -----------------------------------------------------------
+\usepackage{url}
+\makeatletter
+\g@addto@macro\UrlBreaks{\do\_\do\.\do\"}
+\makeatother
+\DeclareUrlCommand\tgurl{\urlstyle{tt}}
+\DeclareRobustCommand{\tg}{\tgurl}
+\setlength{\emergencystretch}{2em}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\ok}{OK}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Progetto 06 -- Controllo della fermentazione}
+\fancyhead[R]{\small PLC e SCADA}
+\fancyfoot[C]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+\input{copertina}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\input{capitoli/01_introduzione}
+\input{capitoli/02_modello}
+\input{capitoli/03_impianto}
+\input{capitoli/04_architettura}
+\input{capitoli/05_modalita}
+\input{capitoli/06_sequenza}
+\input{capitoli/07_pid}
+\input{capitoli/08_pressione}
+\input{capitoli/09_allarmi}
+\input{capitoli/10_opcua}
+\input{capitoli/11_prove}
+\input{capitoli/12_conclusioni}
+
+\end{document}

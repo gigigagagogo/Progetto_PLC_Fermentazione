@@ -1,0 +1,108 @@
+\section{Comunicazione OPC UA}\label{sec:opcua}
+
+Le variabili per lo SCADA sono raccolte in \tg{DB_OPCUA}, divise nei cinque gruppi chiesti dalle specifiche più un gruppo di comandi.
+\tg{FC_OPCUA}, chiamata a fine OB30, copia i dati di processo nel DB e passa i comandi del client a \tg{DB_Process.Cmd}.
+
+\tg{DB_OPCUA} è l'unico blocco pubblicato verso l'esterno:
+\begin{itemize}
+\item in \tg{DB_OPCUA} solo il gruppo \tg{Commands} è scrivibile; gli altri gruppi hanno \tg{ExternalWritable = False} e sono di sola lettura;
+\item i DB interni (\tg{DB_Process}, \tg{DB_Recipe}, \tg{DB_Comandi}, \tg{DB_Lotto}, \tg{DB_Alarms}) e le interfacce degli FB, quindi i DB di istanza, hanno \tg{ExternalAccessible}, \tg{ExternalVisible} e \tg{ExternalWritable} = False: non compaiono nel server e non si possono leggere né scrivere da un client.
+\end{itemize}
+Lo SCADA vede quindi solo i 31 tag di \tg{DB_OPCUA}, e può agire sull'impianto solo con i 7 comandi.
+
+\subsection{Variabili pubblicate}
+
+\begin{longtable}{L{1.7cm}L{3.5cm}L{1.0cm}L{1.6cm}L{1.3cm}L{4.0cm}}
+\caption{Variabili pubblicate via OPC UA}\\
+\toprule
+Gruppo & Variabile & Tipo & Accesso & Unità & Sorgente \\
+\midrule
+\endfirsthead
+\toprule
+Gruppo & Variabile & Tipo & Accesso & Unità & Sorgente \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Process & \tg{T_Fermenter} & Real & lettura & °C & \tg{AI.T_Fermenter} \\
+Process & \tg{P_Fermenter} & Real & lettura & bar & \tg{AI.P_Fermenter} \\
+Process & \tg{Level} & Real & lettura & \% & \tg{AI.Level} \\
+Process & \tg{T_Glycol} & Real & lettura & °C & \tg{Tino.T_Glicole} \\
+Control & \tg{T_Setpoint} & Real & lettura & °C & setpoint dopo la rampa \\
+Control & \tg{P_Setpoint} & Real & lettura & bar & soglia di apertura dello sfiato \\
+Control & \tg{CoolingValveCmd} & Real & lettura & \% & \tg{AO.Valve_CoolingCmd} \\
+Control & \tg{VentValveCmd} & Bool & lettura & -- & \tg{DO.VentValveCmd} \\
+Control & \tg{CoolingPumpCmd} & Bool & lettura & -- & \tg{DO.CoolingPumpCmd} \\
+Batch & \tg{BatchID} & Int & lettura & -- & \tg{Seq.BatchID} \\
+Batch & \tg{RecipeID} & Int & lettura & -- & 0 = ALE, 1 = LAGER \\
+Batch & \tg{PhaseID} & Int & lettura & -- & 0--5, sezione 6 \\
+Batch & \tg{PhaseElapsedTime} & Real & lettura & s di processo & \tg{Seq.PhaseElapsedTime} \\
+Batch & \tg{BatchElapsedTime} & Real & lettura & s di processo & \tg{Seq.BatchElapsedTime} \\
+Status & \tg{Mode} & Int & lettura & -- & 1 AUTO, 2 MAN, 3 STOP \\
+Status & \tg{AlarmCode} & Int & lettura & -- & codice più grave, sezione 9 \\
+Status & \tg{AutoRunning} & Bool & lettura & -- & AUTO e lotto in corso \\
+Status & \tg{ProcessReady} & Bool & lettura & -- & pronto per lo START \\
+Status & \tg{AlarmActive} & Bool & lettura & -- & almeno un allarme attivo \\
+Alarms & \tg{TemperatureHigh} & Bool & lettura & -- & \tg{AL_TempFuoriLimite} \\
+Alarms & \tg{PressureHigh} & Bool & lettura & -- & \tg{AL_PressioneHigh} \\
+Alarms & \tg{PressureHighHigh} & Bool & lettura & -- & \tg{AL_PressioneHighHigh} \\
+Alarms & \tg{CoolingFault} & Bool & lettura & -- & \tg{AL_PompaGlicole} \\
+Alarms & \tg{SensorFault} & Bool & lettura & -- & sensore T o P guasto \\
+Commands & \tg{Start} & Bool & scrittura & -- & \tg{Cmd.Start} \\
+Commands & \tg{Stop} & Bool & scrittura & -- & \tg{Cmd.ReqStop} \\
+Commands & \tg{Ack} & Bool & scrittura & -- & \tg{Cmd.Ack} \\
+Commands & \tg{Reset} & Bool & scrittura & -- & \tg{Cmd.Reset} \\
+Commands & \tg{ReqAuto} & Bool & scrittura & -- & \tg{Cmd.ReqAuto} \\
+Commands & \tg{ReqMan} & Bool & scrittura & -- & \tg{Cmd.ReqMan} \\
+Commands & \tg{RecipeID} & Int & scrittura & -- & \tg{DB_Recipe.SelectedID}, accettato solo in STANDBY \\
+\end{longtable}
+
+\subsection{Configurazione del server}
+
+Il server è configurato nelle proprietà della CPU 1512C-1 PN.
+
+\begin{table}[H]
+\centering
+\caption{Configurazione del server OPC UA}
+\begin{tabularx}{\textwidth}{L{4cm}Y}
+\toprule
+Impostazione & Valore \\
+\midrule
+Server OPC UA & attivo (proprietà della CPU $\rightarrow$ OPC UA $\rightarrow$ Server) \\
+Indirizzo & \tg{opc.tcp://192.168.0.1:4840} \\
+Interfaccia server & interfaccia standard SIMATIC (namespace \tg{http://www.siemens.com/simatic-s7-opcua}, indice 3): nodi \tg{ns=3;s="DB_OPCUA"."<gruppo>"."<variabile>"} \\
+Blocchi visibili & solo \tg{DB_OPCUA}; DB interni e DB di istanza non accessibili \\
+Security policy & solo Basic256Sha256 (firma, oppure firma e crittografia); la policy ``None'' è disattivata \\
+Autenticazione & accesso ospite disattivato; autenticazione con nome utente e password attiva, utente ``operatore'' \\
+Permessi di scrittura & solo il gruppo \tg{Commands} è scrivibile \\
+Sessioni e campionamento & al massimo 10 sessioni; timeout di sessione 30\,s; intervallo minimo di campionamento e pubblicazione 1000\,ms \\
+Licenza runtime & SIMATIC OPC UA S7-1500 small \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In TIA V16 il server non distingue ruoli diversi tra gli utenti autenticati.
+La protezione dei comandi si ottiene combinando l'obbligo di autenticazione (niente accesso anonimo) con la separazione dei permessi sulle variabili (solo \tg{Commands} scrivibile).
+La password dell'utente ``operatore'' è impostata nel progetto, ma non è riportata nella relazione né salvata nel repository.
+Su una CPU reale la licenza runtime va acquistata.
+
+\textbf{Perché l'interfaccia standard.}
+In un primo momento era stata creata un'interfaccia server definita dall'utente (``Fermentatore''), con ogni nodo mappato su una variabile di \tg{DB_OPCUA}.
+Con TIA Portal V16 la compilazione del software con questa interfaccia manda in crash TIA, sempre allo stesso punto.
+Per isolare la causa abbiamo provato: interfaccia completa, crash; interfaccia vuota, crash; server disattivato con interfaccia vuota, crash; interfaccia eliminata, compilazione senza errori.
+Il problema è quindi l'interfaccia definita dall'utente in TIA V16, indipendentemente dal contenuto.
+Si usa perciò l'interfaccia standard SIMATIC.
+L'interfaccia standard pubblica tutti i blocchi accessibili da OPC UA: per questo i DB interni e di istanza sono stati resi non accessibili, e il server mostra solo \tg{DB_OPCUA} con gli stessi permessi (verificato nella prova T7).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{T7_tia_server_generale.jpg}
+\caption{Proprietà della CPU: server OPC UA attivo all'indirizzo \tg{opc.tcp://192.168.0.1:4840}}
+\end{figure}
+
+\subsection{Disponibilità in simulazione}
+
+S7-PLCSIM V16 standard non include il server OPC UA: per questo tutte le prove sono fatte con S7-PLCSIM Advanced V3.0.
+Per la T7 l'istanza è collegata con ``PLCSIM Virtual Eth. Adapter'', così il server è raggiungibile da un client sul PC.
+La CPU simulata però ignora le impostazioni di sicurezza OPC UA e offre solo l'endpoint ``None'' con accesso anonimo.
+La parte di sicurezza resta quindi una verifica documentale, da ripetere su una CPU reale (prova T7).

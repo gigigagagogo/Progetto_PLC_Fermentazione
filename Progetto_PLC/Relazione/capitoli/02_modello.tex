@@ -1,0 +1,72 @@
+\section{Processo fisico e modello di simulazione}
+
+Il fermentatore è rappresentato da \tg{FB_PlantSimulation}, un modello concentrato con un solo nodo termico.
+Il modello è integrato con Eulero esplicito a ogni ciclo dell'OB30.
+Il passo di integrazione è il tempo di ciclo per la scala dei tempi: $0{,}1\,\text{s} \times 100 = 10$\,s di processo, limitato a 60\,s.
+
+\subsection{Processo reale}
+
+Il mosto raffreddato viene caricato nel tino e inoculato con il lievito.
+Il lievito trasforma gli zuccheri in alcol e CO\textsubscript{2} e produce calore: la temperatura sale e, a tino chiuso, sale la pressione.
+Una camicia percorsa da glicole porta via il calore; una valvola di sfiato scarica la CO\textsubscript{2} in eccesso.
+A fine lotto il prodotto è pronto per il trasferimento al Progetto 07.
+
+\subsection{Equazioni del modello}
+
+Temperatura del mosto (°C per secondo di processo):
+\begin{equation}
+\frac{dT}{dt} = -K_{\mathrm{glic}}\, u\,(T - T_{\mathrm{glic}}) - K_{\mathrm{amb}}\,(T - T_{\mathrm{amb}}) + K_{\mathrm{cal}}\, A + Q_{\mathrm{extra}}
+\end{equation}
+
+Pressione nel tino (bar relativi), mai sotto 0:
+\begin{equation}
+\frac{dP}{dt} = K_{\mathrm{CO_2}}\, m\, A - s\, K_{\mathrm{sfiato}}\, P
+\end{equation}
+
+Attività del lievito, proporzionale allo zucchero rimasto, e densità del mosto:
+\begin{equation}
+A = \frac{SG - SG_{\mathrm{fine}}}{SG_{\mathrm{inizio}} - SG_{\mathrm{fine}}} \in [0,1],
+\qquad
+\frac{dSG}{dt} = -\frac{SG - SG_{\mathrm{fine}}}{\tau_{\mathrm{ferm}}}
+\end{equation}
+
+Qui $u$ è l'apertura della valvola del glicole (0--1, nulla se la pompa è ferma),
+$s$ vale 1 con lo sfiato aperto e 0 con lo sfiato chiuso,
+$m$ è il moltiplicatore di CO\textsubscript{2} usato nelle prove e $Q_{\mathrm{extra}}$ il calore aggiunto a mano per simulare un disturbo.
+
+\begin{table}[H]
+\centering
+\caption{Parametri del modello di simulazione}
+\begin{tabularx}{\textwidth}{L{3.6cm}L{2.6cm}Y}
+\toprule
+Parametro & Valore & Significato \\
+\midrule
+\tg{K_GLICOLE} & 0,004\,1/s & scambio con la camicia a valvola tutta aperta \\
+\tg{K_AMBIENTE} & 0,0005\,1/s & dispersione verso l'ambiente (22\,°C) \\
+\tg{K_CALORE_LIEVITO} & 0,004\,°C/s & calore di fermentazione con $A = 1$ \\
+\tg{T_GlicoleMandata} & $-2$\,°C & temperatura del glicole fresco \\
+\tg{K_CO2} & 0,0003\,bar/s & produzione di CO\textsubscript{2} con $A = 1$ \\
+\tg{K_SFIATO} & 0,01\,1/s & scarico con sfiato aperto \\
+\tg{VEL_CARICO} & 0,05\,\%/s & velocità di carico e scarico \\
+\tg{LIV_MAX} & 80\,\% & livello massimo del tino \\
+SG inizio / fine & 1,050 / 1,010 & densità del mosto \\
+\tg{DURATA_FERM_s} ($\tau_{\mathrm{ferm}}$) & 43\,200\,s & costante di tempo del calo di densità \\
+\tg{LIV_FONDO} & 1\,\% & fondo residuo: con scarico aperto, sotto questa soglia il tino si considera vuoto \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Semplificazioni dichiarate}
+
+\begin{itemize}
+\item Mosto perfettamente miscelato: una sola temperatura per tutto il tino.
+\item Nessun modello biochimico: calore e CO\textsubscript{2} dipendono solo dallo zucchero rimasto, stimato dalla densità che cala in modo esponenziale.
+\item Glicole: con la pompa accesa si porta verso $-2$\,°C con costante di 30\,s; con la pompa ferma si scalda verso il mosto e non raffredda.
+\item Pressione qualitativa: sale con l'attività del lievito e, con lo sfiato aperto, scende in proporzione a sé stessa.
+\item Livello come integrale delle portate di carico e scarico, limitato tra 0 e 80\,\%.
+Durante lo scarico il fondo sotto l'1\,\% (\tg{LIV_FONDO}) si considera scaricato tutto: il livello va a 0 e pressione e densità tornano ai valori iniziali.
+La soglia è uguale a \tg{LIV_VUOTO} della sequenza, così a fine lotto il tino resta davvero vuoto (0\,\%, 0\,bar).
+\item Guasti iniettabili da \tg{DB_Comandi}: pompa, valvola di sfiato, sensore di temperatura (150\,°C) e sensore di pressione (5\,bar, oppure un valore basso come $-1$\,bar).
+\end{itemize}
+
+La protezione reale contro le sovrapressioni richiede dispositivi meccanici certificati: la logica del PLC non li sostituisce.

@@ -1,0 +1,40 @@
+\section{Controllo della pressione}
+
+\tg{FB_PressureControl} apre lo sfiato a 0,30\,bar e lo richiude a 0,20\,bar: la banda di 0,10\,bar evita aperture e chiusure continue.
+Sopra la soglia High-High lo sfiato è forzato aperto.
+
+\begin{table}[H]
+\centering
+\caption{Soglie di pressione}
+\begin{tabularx}{\textwidth}{L{3.2cm}L{1.6cm}L{2.6cm}Y}
+\toprule
+Soglia & Valore & Rientro & Effetto \\
+\midrule
+Apertura sfiato & 0,30\,bar & chiusura a 0,20\,bar & \tg{ComandoSfiato} \\
+Pressione High & 0,45\,bar & sotto 0,43\,bar & allarme 4 se la pressione resta alta per 60\,s \\
+Pressione High-High & 0,60\,bar & sotto 0,58\,bar & sfiato forzato, allarme 5 bloccante, sequenza in ERRORE \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le soglie e l'isteresi sono parametri d'ingresso di \tg{FB_PressureControl} (\tg{P_AperturaSfiato}, \tg{P_ChiusuraSfiato}, \tg{P_High}, \tg{P_HighHigh}, \tg{Isteresi}), configurabili nel DB di istanza \tg{Pressione}. La soglia di apertura è pubblicata via OPC UA come \tg{P_Setpoint}.
+
+\subsection{Sensore di pressione guasto: \texorpdfstring{\texttt{MisuraNonValida}}{MisuraNonValida} e \texorpdfstring{\texttt{SfiatoForzato}}{SfiatoForzato}}
+
+Il blocco riceve l'ingresso \tg{MisuraNonValida}.
+Nell'OB30 vale TRUE appena la pressione letta esce dal campo del sensore ($-0{,}5$\dots3\,bar) oppure quando l'allarme 9 è attivo:
+\begin{lstlisting}
+MisuraNonValida := "Allarmi".AL_sensorePressione
+                   OR "DB_Process".AI.P_Fermenter < -0.5
+                   OR "DB_Process".AI.P_Fermenter > 3.0
+\end{lstlisting}
+Con la misura non valida lo sfiato va aperto (posizione sicura) e le soglie High e High-High vengono spente, perché il valore letto non è credibile.
+La reazione è nello stesso ciclo del guasto, senza aspettare i 2\,s di filtro dell'allarme 9.
+Così lo sfiato si apre sia con una lettura alta (5\,bar) sia con una lettura bassa ($-1$\,bar): con una lettura bassa un controllo normale chiuderebbe lo sfiato mentre la pressione vera sale.
+
+L'uscita \tg{SfiatoForzato} = High-High OR \tg{MisuraNonValida} va a \tg{FB_Modes}, che apre lo sfiato in ogni modalità, anche in MAN con \tg{Man.VentValve} = FALSE e in STOP.
+Lo sfiato resta forzato finché l'allarme 9 è memorizzato: dopo la riparazione del sensore si chiude solo con il Reset (prova T5).
+
+Lo sfiato arriva alla valvola passando da \tg{FB_Modes}, che in STOP lo lascia comunque automatico: la pressione deve restare sotto controllo anche a impianto fermo.
+Se lo sfiato non basta (valvola guasta o produzione di CO\textsubscript{2} eccessiva), la pressione continua a salire e scattano in ordine High e High-High.
+Nell'impianto reale l'ultima protezione resta la valvola di sicurezza meccanica, indipendente dal PLC.

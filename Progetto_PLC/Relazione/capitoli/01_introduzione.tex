@@ -1,0 +1,26 @@
+\section{Introduzione}
+
+Il progetto automatizza la fase di fermentazione della birra con un PLC Siemens S7-1500.
+Il programma regola la temperatura con un PID, gestisce la pressione e lo sfiato della CO\textsubscript{2},
+guida la sequenza del lotto, gestisce le modalità AUTO, MAN e STOP, gli allarmi, la tracciabilità
+del lotto e l'esportazione dei dati via OPC UA.
+
+Il processo fisico è simulato nello stesso PLC da un modello concentrato, separato dalla logica di controllo.
+In questo modo il programma si prova tutto in simulazione.
+
+\begin{table}[H]
+\centering
+\caption{Scelte principali del progetto}
+\begin{tabularx}{\textwidth}{L{4cm}Y}
+\toprule
+Elemento & Scelta \\
+\midrule
+CPU & S7-1500, CPU 1512C-1 PN (6ES7 512-1CK01-0AB0), firmware V2.8 \\
+Ambiente & TIA Portal V16 e S7-PLCSIM Advanced V3.0 (serve per il server OPC UA) \\
+Linguaggio & SCL, blocchi FB/FC/DB con accesso ottimizzato \\
+Esecuzione & OB30 Cyclic interrupt a 100\,ms (tempo di campionamento costante) \\
+Scala dei tempi & 1\,s reale = 100\,s di processo (\tg{DB_Comandi.ScalaTempo}) \\
+Versionamento & repository Git condiviso con i sorgenti SCL (\tg{Progetto_completo.scl} contiene tutto il programma) \\
+\bottomrule
+\end{tabularx}
+\end{table}

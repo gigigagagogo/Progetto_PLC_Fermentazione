@@ -1,0 +1,59 @@
+\section{Controllo PID della temperatura}
+
+\tg{FB_TemperaturePID} è un PID scritto da zero in SCL, ad azione inversa (più caldo = più glicole), con tempo di campionamento costante di 0,1\,s reali, cioè 10\,s di processo.
+L'uscita è l'apertura della valvola del glicole, 0--100\,\%.
+
+\subsection{Legge di controllo}
+
+\begin{equation}
+u(k) = K_p\, e(k) + \frac{K_p}{T_i}\sum_{j \leq k} e(j)\,\Delta t + K_p\, T_d\,\frac{T(k)-T(k-1)}{\Delta t},
+\qquad e = T - SP_{\mathrm{rampa}}
+\end{equation}
+
+L'errore è misura meno setpoint perché l'azione è inversa: più il mosto è caldo, più si apre il glicole.
+L'integrale è calcolato con Eulero esplicito; la derivata agisce sulla misura e non sull'errore, così un gradino di setpoint non produce picchi, ed è filtrata per togliere i disturbi.
+
+\begin{table}[H]
+\centering
+\caption{Parametri del PID}
+\begin{tabularx}{\textwidth}{L{3.2cm}L{3.4cm}Y}
+\toprule
+Parametro & Valore & Note \\
+\midrule
+$K_p$ & 20\,\%/°C & 5\,°C di errore portano la valvola al 100\,\% \\
+$T_i$ & 600\,s di processo & confermato dalla prova T2 \\
+$T_d$ & 0\,s & derivata disattivata: il processo è lento e poco rumoroso \\
+$\Delta t$ & 10\,s di processo & 0,1\,s $\times$ \tg{ScalaTempo} \\
+Rampa massima & 1\,°C/h & dalla ricetta \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Funzioni richieste dalle specifiche}
+
+\begin{table}[H]
+\centering
+\caption{Funzioni del PID richieste dalle specifiche}
+\begin{tabularx}{\textwidth}{L{4.4cm}Y}
+\toprule
+Requisito & Come è risolto \\
+\midrule
+Setpoint dipendente dalla fase & il setpoint arriva da \tg{Sequenza.SP_target} \\
+Limitazione del rateo del setpoint & il setpoint interno si muove al massimo di \tg{RampaMax}/3600 $\times\,\Delta t$ a ciclo; parte dalla temperatura misurata quando il PID si abilita \\
+Anti-windup & integrazione condizionata: si calcola l'integrale di prova e lo si accetta solo se l'uscita non è saturata nella direzione dell'errore \\
+Limiti dell'uscita & 0--100\,\% con \tg{LIMIT} sull'uscita finale \\
+AUTO/MAN senza salti & in MAN l'integrale insegue l'uscita manuale (tracking); in AUTO l'uscita manuale insegue quella calcolata, così il passaggio è senza salti nei due sensi \\
+Misura non valida & appena la misura esce dal campo del sensore ($-20$\dots100\,°C), o con l'allarme 2 attivo, l'uscita resta congelata sull'ultimo valore buono, il raffreddamento di emergenza è escluso e \tg{ControlloSospeso} = TRUE \\
+Temperatura High-High & sopra 30\,°C valvola al 100\,\% e pompa accesa, con isteresi di 1\,°C; priorità su MAN e AUTO \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Pompa del glicole}
+
+Priorità: emergenza (sempre accesa) $>$ MAN (\tg{Man.CoolingPump}) $>$ AUTO (accesa quando il PID è abilitato).
+
+Risultati della prova T2 (sezione~\ref{sec:t2}): tempo di risposta 140\,s al gradino 20 $\rightarrow$ 18\,°C e 990\,s al gradino 18 $\rightarrow$ 20\,°C, sottoelongazione massima 0,083\,°C, errore a regime nullo anche con calore extra costante, nessuna oscillazione.
+Il gradino in salita è lento perché il PID non può scaldare: la valvola resta chiusa e la temperatura sale solo con il calore del lievito.
+$K_p$ = 20\,\%/°C e $T_i$ = 600\,s sono confermati come valori finali.
+Un $T_i$ più basso accorcerebbe il recupero dai disturbi, a costo di una sovraelongazione maggiore sui gradini.

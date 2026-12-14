@@ -1,0 +1,47 @@
+\section{Conclusioni}
+
+Il programma copre i requisiti delle specifiche:
+\begin{itemize}
+\item modello del processo separato dal controllo;
+\item PID con rampa, anti-windup e passaggio AUTO/MAN senza salti;
+\item controllo della pressione con isteresi, soglie High e High-High e sfiato forzato con sensore guasto;
+\item sequenza a sei fasi con timeout e gestione dei guasti;
+\item modalità AUTO/MAN/STOP con interblocchi;
+\item 9 allarmi con ACK e Reset, registro eventi e dati del lotto;
+\item interfaccia OPC UA con un solo DB pubblicato.
+\end{itemize}
+Il progetto compila senza errori sulla CPU 1512C-1 PN ed è stato provato in S7-PLCSIM Advanced V3.0.
+
+Le sette prove di accettazione sono superate, tutte sul progetto finale.
+\begin{itemize}
+\item T1: il lotto passa in ordine per tutte le fasi; senza consenso il carico resta chiuso; il lotto LAGER arriva all'inoculo senza timeout.
+\item T2: la temperatura segue i gradini e respinge il disturbo, senza oscillazioni e con errore a regime nullo.
+\item T3: lo sfiato lavora tra 0,30 e 0,20\,bar e le soglie di pressione intervengono come previsto.
+\item T4 e T5: i guasti di pompa e sensori portano all'allarme e all'ERRORE con il codice della fase; con il sensore di pressione guasto lo sfiato si apre in ogni modalità.
+\item T6: gli interblocchi restano attivi in MAN e dopo uno STOP il lotto non riparte da solo.
+\item T7: il client OPC UA vede solo \tg{DB_OPCUA}, può scrivere solo i comandi e i comandi funzionano.
+\end{itemize}
+
+\subsection{Limiti e possibili sviluppi}\label{sec:sviluppi}
+
+\textbf{Sicurezza OPC UA.}
+Basic256Sha256 e l'utente ``operatore'' sono configurati, ma vanno verificati su una CPU reale, perché la CPU simulata li ignora.
+
+\textbf{Interfaccia server dedicata.}
+L'interfaccia definita dall'utente manda in crash TIA Portal V16; si può riprovare con una versione più recente.
+
+\textbf{Eventi via OPC UA.}
+Oggi si pubblicano gli allarmi attivi; si potrebbe pubblicare anche l'ultimo evento del registro (\tg{DB_Alarms.UltimoEvento}).
+
+\textbf{PID.}
+Si potrebbe azzerare l'azione integrale quando la pompa riparte dopo un guasto, per non scendere sotto il setpoint.
+Un $T_i$ più basso accorcerebbe il recupero dai disturbi (T2).
+Resta da capire la piccola oscillazione vicino allo 0\,\% dopo il ritorno in AUTO (T6).
+
+\textbf{Sequenza e modalità.}
+In STANDBY il PID si spegne anche se il tino non è vuoto, come dopo un lotto interrotto: con il prodotto nel tino si potrebbe tenerlo attivo.
+In MAN lo sfiato segue l'operatore: con lo sfiato manuale chiuso la pressione sale fino a 0,60\,bar e la sequenza va in ERRORE. Si potrebbe lasciare lo sfiato automatico anche in MAN.
+
+\textbf{Dati del lotto.}
+Nei primi 2\,s di un guasto del sensore il valore fuori campo entra nel riepilogo del lotto (sezione 9).
+Per escluderlo basterebbe usare anche per le statistiche il controllo immediato del campo già usato per il PID e per la pressione.

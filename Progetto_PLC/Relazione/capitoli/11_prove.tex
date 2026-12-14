@@ -1,0 +1,569 @@
+\section{Prove di accettazione}\label{sec:prove}
+
+Tutte le sette prove sono state eseguite il 14/12/2026 sul progetto finale, senza modifiche al codice durante le prove.
+L'ambiente è lo stesso per tutte:
+\begin{itemize}
+\item CPU 1512C-1 PN (6ES7 512-1CK01-0AB0, firmware V2.8) simulata con S7-PLCSIM Advanced V3.0;
+\item T1, T2, T4 e T5 con accesso online ``PLCSIM'' (Softbus); T3, T6 e T7 con l'istanza ``Fermentatore'' (192.168.0.1) collegata tramite ``PLCSIM Virtual Eth. Adapter'', necessario per raggiungere il server OPC UA dal PC;
+\item scala dei tempi 100: un ciclo dell'OB30 (0,1\,s reali) vale 10\,s di processo;
+\item ricetta ALE; per i lotti completi le durate sono state accorciate online (\tg{Durata_Ferm} 7200\,s, \tg{Durata_Finale} 3600\,s).
+\end{itemize}
+
+I guasti sono iniettati da \tg{DB_Comandi}.
+I comandi di lotto e di modalità sono dati da \tg{DB_OPCUA.Commands}, come farebbe un client SCADA; nella T7 li scrive un client OPC UA esterno.
+Ogni prova è registrata con un Trace di TIA nell'OB30 a ogni ciclo; le misure sono salvate nel progetto (Traces $\rightarrow$ Misure) ed esportate in CSV.
+I grafici di questa sezione sono ricavati dai CSV con lo stesso script per tutte le prove; l'asse dei tempi è in secondi reali dall'inizio della registrazione.
+Nelle tabelle ``t'' è il tempo reale del Trace; i tempi di processo sono circa 100 volte più lunghi.
+
+\begin{table}[!htbp]
+\centering
+\caption{Prove di accettazione}
+\small
+\begin{tabularx}{\textwidth}{L{2.0cm}L{2.2cm}L{3.0cm}Y L{1.3cm}}
+\toprule
+Prova & Stimolo & Risultato atteso & Come si esegue & Esito \\
+\midrule
+T1 -- Sequenza & START con consensi validi & STANDBY $\rightarrow$ CARICO $\rightarrow$ FERM $\rightarrow$ FINALE $\rightarrow$ FINE $\rightarrow$ STANDBY & lotto ALE accorciato, prima senza \tg{Consenso_Carico} e poi con; lotto LAGER per il timeout di carico; controllo di \tg{DB_Lotto} e \tg{DB_Alarms} & superata \\
+T2 -- PID & gradino di setpoint e calore extra & T segue il setpoint senza oscillazioni persistenti & in FERM: \tg{RampaMax} = 0, \tg{SP_Ferm} 20 $\rightarrow$ 18 $\rightarrow$ 20\,°C, poi \tg{CaloreExtra} 0 $\rightarrow$ 0,002 $\rightarrow$ 0\,°C/s & superata \\
+T3 -- Pressione & aumento della CO\textsubscript{2} simulata & sfiato aperto a 0,30\,bar e richiuso a 0,20\,bar & \tg{MoltiplicatoreCO2} in FERM 1 $\rightarrow$ 10 $\rightarrow$ 20 $\rightarrow$ 35 $\rightarrow$ 1, poi ACK e un solo Reset & superata \\
+T4 -- Guasto refrigerazione & pompa guasta & allarme 6 e sequenza in ERRORE & \tg{GuastoPompa} in FERM (codice 20) e in FINE durante lo scarico (codice 40), riparazione, ACK e Reset & superata \\
+T5 -- Guasto sensore & misura fuori campo & allarme 2 o 9, PID congelato o sfiato forzato, sequenza in ERRORE & sensore T a 150\,°C in FERM; sensore P a 5\,bar in CARICO, a $-1$\,bar in FERM e in MAN & superata \\
+T6 -- Manuale e STOP & cambio di modalità e STOP & attuatori in stato ammesso, interblocchi attivi, nessun riavvio spontaneo & ReqMan e comandi manuali a tino pieno; STOP durante FERM, Start ignorato, Reset, ReqAuto & superata \\
+T7 -- OPC UA & lettura e scrittura da client esterno & solo \tg{DB_OPCUA} visibile, permessi rispettati, comandi eseguiti & client Python (asyncua) su \tg{opc.tcp://192.168.0.1:4840}: browse, lettura dei 31 tag, scritture, comandi & superata \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------- T1
+\FloatBarrier
+\subsection{Prova T1 -- Sequenza}
+
+\textbf{T1a: lotto ALE completo.}
+Il lotto parte con \tg{Consenso_Carico} = FALSE, per verificare il nuovo interblocco, e prosegue fino allo scarico.
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T1a: passi e risultati}
+\small
+\begin{tabularx}{\textwidth}{L{1.4cm}L{4.2cm}Y L{0.9cm}}
+\toprule
+t [s] & Stimolo & Osservato & Esito \\
+\midrule
+0,0 & ricetta ALE accorciata, \tg{Consenso_Serbatoio} TRUE & STANDBY, modo STOP & OK \\
+17,1 & ReqAuto & Mode 1, \tg{NotReadyCode} 0 & OK \\
+32,4 & Start con \tg{Consenso_Carico} FALSE & CARICO, valvola di carico chiusa per 20\,s (200 cicli), livello 0\,\% & OK \\
+52,4 & \tg{Consenso_Carico} TRUE & valvola aperta, livello 80\,\% a 68,4\,s, poi valvola chiusa & OK \\
+78,5 & inoculo a 20,7\,°C & FERM; \tg{PhaseProgress} da 0 a 99,9\,\% & OK \\
+150,5 & fine FERM & FINALE; \tg{PhaseProgress} resta 0 durante la rampa 20 $\rightarrow$ 16\,°C & OK \\
+276,9 & setpoint a 16,49\,°C (entro 0,5\,°C) & \tg{PhaseProgress} da 0 a 99,7\,\% & OK \\
+312,8 & fine FINALE & FINE, \tg{PhaseProgress} 100, \tg{DisponibileTrasferimento} e \tg{ProcessoCompletato} TRUE & OK \\
+335,7 & \tg{Consenso_Trasferimento} TRUE & scarico aperto, livello 80 $\rightarrow$ 0\,\% & OK \\
+351,5 & tino vuoto & STANDBY, \tg{RecipeState} 3, scarico chiuso & OK \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T1a: riepilogo del lotto (\tg{DB_Lotto.UltimoLotto} e \tg{DB_Alarms})}
+\begin{tabular}{ll}
+\toprule
+Grandezza & Valore \\
+\midrule
+BatchID / RecipeID & 1 / 0 \\
+Durata & 8,86\,h di processo \\
+T minima / massima / media & 15,99 / 22,00 / 18,62\,°C \\
+P massima & 0,303\,bar \\
+Allarmi & 0 \\
+Campioni & 9 (uno per ora di processo) \\
+\tg{NumeroEventi} / \tg{Indice} & 5 / 5 \\
+ErrorCode & 0 per tutta la prova \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+I 5 eventi del registro sono quelli attesi: inizio lotto, tre cambi di fase e fine lotto.
+La pressione massima è appena sopra la soglia dello sfiato: con la ricetta accorciata il lievito produce poca CO\textsubscript{2}; lo sfiato si verifica nella T3.
+Dopo lo scarico il tino torna a 0,0\,\% di livello e 0,0\,bar.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{T1a_grafico.pdf}
+\caption{Prova T1a: fase, livello, temperatura e setpoint, \tg{PhaseProgress}, consenso e comandi delle valvole di carico e scarico}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.85\textwidth}\centering
+\includegraphics[width=\textwidth]{T1/T1a_02_carico_senza_consenso.png}
+\caption{CARICO senza \tg{Consenso_Carico}: valvola chiusa, livello 0\,\%}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}{0.85\textwidth}\centering
+\includegraphics[width=\textwidth]{T1/T1a_04b_fine_lotto_allarmi_ricetta.png}
+\caption{fine lotto: \tg{RecipeState} 3, \tg{NumeroEventi} 5 = \tg{Indice} 5, 0 allarmi, 9 campioni}
+\end{subfigure}
+\caption{Prova T1a, tabella di controllo}
+\end{figure}
+
+\textbf{T1b: lotto LAGER e timeout di carico.}
+La ricetta LAGER è selezionata da \tg{Commands.RecipeID} = 1 in STANDBY.
+Lo scopo è verificare che il nuovo \tg{Timeout_Carico} di 43\,200\,s lasci il tempo per la rampa fino alla finestra di inoculo.
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T1b: passi e risultati}
+\small
+\begin{tabularx}{\textwidth}{L{1.4cm}L{4.2cm}Y L{0.9cm}}
+\toprule
+t [s] & Stimolo & Osservato & Esito \\
+\midrule
+20,0 & Start & CARICO, \tg{Active.Timeout_Carico} 43\,200, RecipeID 1, BatchID 2 & OK \\
+36,1 & -- & livello 80\,\%, T da 21,9\,°C in discesa con la rampa di 1\,°C/h & OK \\
+$\approx$ 164 & tempo di fase oltre 14\,400\,s (vecchio timeout) & nessun ErrorCode 11; a 15\,630\,s ancora CARICO, ErrorCode 0 & OK \\
+387,8 & inoculo a 11,8\,°C (tempo di fase $\approx$ 36\,440\,s) & FERM, ErrorCode 0 & OK \\
+401,9 & Stop & Mode 3, ERRORE con ErrorCode 99 & OK \\
+418,7 & Reset & STANDBY & OK \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Il CARICO della LAGER è durato circa 36\,780\,s di processo: sotto il timeout di 43\,200\,s, ma molto sopra le 4 ore usate prima.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{T1b_grafico.pdf}
+\caption{Prova T1b: rampa di 1\,°C/h in CARICO fino alla finestra di inoculo 8--12\,°C (fascia verde), poi FERM, Stop e Reset}
+\end{figure}
+
+Dopo Stop e Reset la sequenza è in STANDBY, ma Mode resta 3 finché non arriva un nuovo ReqAuto, ed ErrorCode resta 99 come ultimo errore fino al prossimo START.
+È il comportamento previsto per lo STOP.
+
+% ---------------------------------------------------------------- T2
+\FloatBarrier
+\subsection{Prova T2 -- Regolazione PID}\label{sec:t2}
+
+Il lotto è partito con il tino ancora pieno dalla T1b, quindi il CARICO è stato immediato; inoculo a 21,7\,°C e rampa in FERM fino a 20\,°C.
+A regime si è messo \tg{Active.RampaMax} = 0, per dare gradini veri, e poi si è cambiato \tg{Active.SP_Ferm}.
+$K_p$ = 20\,\%/°C, $T_i$ = 600\,s.
+La risoluzione dei tempi è un ciclo, cioè 10\,s di processo.
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T2: risultati (tempi in secondi di processo)}
+\small
+\begin{tabularx}{\textwidth}{L{2.6cm}L{2.6cm}L{2.5cm}L{1.6cm}Y}
+\toprule
+Prova & Tempo di risposta & Sovraelongazione o picco & Errore a regime & Valvola del glicole \\
+\midrule
+gradino 20 $\rightarrow$ 18\,°C & 140\,s (fascia $\pm$0,1\,°C) & 0,083\,°C (minimo 17,917\,°C) & $-0{,}001$\,°C & picco 42,4\,\% nello stesso ciclo \\
+gradino 18 $\rightarrow$ 20\,°C & 990\,s (fascia $\pm$0,1\,°C) & nessuna (massimo 19,999\,°C) & $-0{,}001$\,°C & 0\,\% per 940\,s, poi 1,6\,\% \\
+calore extra inserito & 1060\,s (fascia $\pm$0,02\,°C) & $+0{,}093$\,°C & $+0{,}0003$\,°C & da 2,0 a 4,0\,\% \\
+calore extra tolto & 1070\,s (fascia $\pm$0,02\,°C) & $-0{,}094$\,°C & $-0{,}0004$\,°C & da 3,5 a 1,5\,\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{T2_grafico.pdf}
+\caption{Prova T2: temperatura e setpoint, valvola del glicole e calore extra; si vedono la rampa iniziale, i due gradini e il disturbo}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{T2_dettaglio.pdf}
+\caption{Prova T2: dettaglio dei due gradini di setpoint}
+\end{figure}
+
+Dopo ogni gradino e disturbo c'è una sola escursione e poi un avvicinamento al setpoint, senza oscillazioni; l'allarme 1 non è scattato.
+
+I due gradini sono asimmetrici.
+In discesa il glicole raffredda e il gradino si chiude in 140\,s.
+In salita la valvola si chiude e la temperatura sale solo con il calore del lievito, quindi il tempo dipende dal processo e non dal PID.
+In questa prova il lotto è partito con il tino già pieno e la densità già scesa: il lievito produce meno calore e la salita richiede 990\,s.
+Lo conferma la valvola a regime, più bassa del solito (2,0\,\%): serve meno freddo.
+Durante la salita la valvola resta a 0\,\% per 940\,s senza che l'integrale si carichi, grazie all'anti-windup, e la temperatura non supera il setpoint.
+
+Sui disturbi il PID reagisce nello stesso ciclo e tiene l'errore sotto 0,1\,°C.
+Il ritorno esatto a 20\,°C lo fa l'azione integrale, quindi richiede circa 1000\,s ($T_i$ = 600\,s).
+L'errore a regime è nullo anche con calore extra costante: la valvola si assesta su un'apertura più alta.
+
+% ---------------------------------------------------------------- T3
+\FloatBarrier
+\subsection{Prova T3 -- Pressione}
+
+Lotto ALE in FERM a tino pieno; lo stimolo è \tg{DB_Comandi.MoltiplicatoreCO2}.
+Il Trace registra 12 segnali per 395\,s reali.
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T3: passi e risultati}
+\small
+\begin{tabularx}{\textwidth}{L{1.4cm}L{3.0cm}Y L{0.9cm}}
+\toprule
+t [s] & Stimolo & Osservato & Esito \\
+\midrule
+3,3--21,8 & ReqAuto, Start, inoculo & STANDBY $\rightarrow$ CARICO $\rightarrow$ FERM, Mode 1 & OK \\
+21,8--71,2 & MoltiplicatoreCO2 = 1 & dente di sega: apertura al primo campione $\geq$ 0,30\,bar, chiusura al primo $<$ 0,20\,bar; 25 aperture in tutta la prova & OK \\
+71,2 & MoltiplicatoreCO2 = 10 & sfiato sempre aperto, P sotto 0,45\,bar, nessun allarme & OK \\
+122,1 & MoltiplicatoreCO2 = 20 & PressioneHigh da 124,2\,s (0,451\,bar) a 166,8\,s (0,430\,bar): 42,6\,s $<$ 60\,s, quindi l'allarme 4 non scatta & OK \\
+177,5 & MoltiplicatoreCO2 = 35 & a 178,25\,s (0,611\,bar) High-High, \tg{SfiatoForzato}, sfiato e allarme bloccante nello stesso ciclo; al ciclo dopo ERRORE con codice 20, \tg{CodiceAllarme} 5; P massima 0,724\,bar & OK \\
+237,5 & (P sopra 0,45\,bar) & allarme 4 dopo 60,0\,s dalla salita di PressioneHigh; \tg{CodiceAllarme} resta 5, il più grave & OK \\
+268,0 & MoltiplicatoreCO2 = 1 & High-High rientra, sfiato forzato tolto; allarme bloccante ancora memorizzato, sequenza in ERRORE & OK \\
+$\approx$ 287 & ACK & sequenza ancora in ERRORE & OK \\
+291,3 & un solo Reset & allarmi cancellati; al ciclo dopo ERRORE $\rightarrow$ STANDBY & OK \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T3: soglie misurate}
+\begin{tabular}{lll}
+\toprule
+Soglia & Progetto & Misurato \\
+\midrule
+apertura sfiato & 0,30\,bar & primo campione $\geq$ 0,30 (0,300--0,317\,bar) \\
+chiusura sfiato & 0,20\,bar & primo campione $<$ 0,20 (0,183--0,199\,bar) \\
+PressioneHigh & 0,45 / rientro 0,43\,bar & 0,451 / 0,430\,bar \\
+ritardo allarme 4 & 60\,s & 60,0\,s \\
+PressioneHigh-High & 0,60 / rientro 0,58\,bar & 0,611 / 0,538\,bar \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le soglie si leggono con la risoluzione di un ciclo: in un ciclo (10\,s di processo) la pressione cambia di qualche centesimo di bar, per questo i valori misurati sono un po' oltre le soglie.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{T3_grafico.pdf}
+\caption{Prova T3: pressione con le soglie, moltiplicatore della CO\textsubscript{2}, sfiato, soglie e allarmi, fase}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{T3_isteresi.pdf}
+\caption{Prova T3: dettaglio dell'isteresi dello sfiato tra 0,20 e 0,30\,bar}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.62\textwidth}\centering
+\includegraphics[width=\textwidth]{T3/T3_tabella_HighHigh.png}
+\caption{dopo il superamento di 0,60\,bar}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}{0.62\textwidth}\centering
+\includegraphics[width=\textwidth]{T3/T3_tabella_dopo_Reset.png}
+\caption{dopo ACK e un solo Reset}
+\end{subfigure}
+\caption{Prova T3, tabella di controllo: sopra High-High, sfiato forzato, ERRORE con codice 20 e \tg{CodiceAllarme} 5; sotto STANDBY senza allarmi}
+\end{figure}
+
+% ---------------------------------------------------------------- T4
+\FloatBarrier
+\subsection{Prova T4 -- Guasto della refrigerazione}
+
+La prova ha due parti nella stessa registrazione: guasto della pompa in FERM (T4a) e in FINE durante lo scarico (T4b).
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T4: passi e risultati}
+\small
+\begin{tabularx}{\textwidth}{L{1.4cm}L{3.6cm}Y L{0.9cm}}
+\toprule
+t [s] & Stimolo & Osservato & Esito \\
+\midrule
+\multicolumn{4}{l}{\textit{T4a -- guasto in FERM}} \\
+0,0 & lotto ALE in FERM a 20\,°C & pompa accesa e confermata & -- \\
+13,6 & \tg{GuastoPompa} TRUE & conferma persa, il PID apre la valvola & OK \\
+18,6 & -- & allarme 6 dopo 5,0\,s, \tg{CodiceAllarme} 6 & OK \\
+18,7 & -- & ERRORE con codice 20 & OK \\
+33,9 & riparazione & conferma tornata, allarme 6 ancora memorizzato & OK \\
+39,4 & ACK e un solo Reset & allarme cancellato, STANDBY a 39,5\,s & OK \\
+\midrule
+\multicolumn{4}{l}{\textit{T4b -- guasto in FINE durante lo scarico (ricetta accorciata)}} \\
+70,9--312,6 & Start, inoculo & CARICO, FERM, FINALE, FINE; \tg{DisponibileTrasferimento} TRUE & OK \\
+332,9 & \tg{Consenso_Trasferimento} TRUE & scarico aperto, livello in discesa & OK \\
+334,1 & \tg{GuastoPompa} TRUE al 74\,\% & allarme 6 a 339,1\,s & OK \\
+339,2 & -- & ERRORE con codice 40; scarico chiuso nello stesso ciclo; \tg{DisponibileTrasferimento} e \tg{ProcessoCompletato} FALSE; livello fermo al 48,5\,\% & OK \\
+400,9 & riparazione, ACK e Reset & STANDBY a 401,0\,s & OK \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Durante il guasto della T4a il mosto sale da 20,0 a 21,2\,°C: in ERRORE il PID resta attivo e apre di più la valvola, ma senza portata non può raffreddare.
+Nella T4b il lotto interrotto non viene scaricato: il tino resta al 48,5\,\% e la decisione resta all'operatore.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{T4_grafico.pdf}
+\caption{Prova T4: fase, temperatura e setpoint, valvola del glicole, comando, conferma e guasto della pompa, codici di allarme ed errore con il livello}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.85\textwidth}\centering
+\includegraphics[width=\textwidth]{T4/T4a_01_allarme6_errore20.png}
+\caption{T4a: allarme 6 e ERRORE con codice 20}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}{0.85\textwidth}\centering
+\includegraphics[width=\textwidth]{T4/T4b_01a_errore40_tabella.png}
+\caption{T4b: ERRORE con codice 40, livello fermo al 48,5\,\%}
+\end{subfigure}
+\caption{Prova T4, tabella di controllo}
+\end{figure}
+
+% ---------------------------------------------------------------- T5
+\FloatBarrier
+\subsection{Prova T5 -- Guasto dei sensori}
+
+Quattro parti nella stessa registrazione.
+Dopo ogni Start si è messo \tg{Active.RampaMax} = 0 per arrivare subito alla finestra di inoculo.
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T5: passi e risultati}
+\small
+\begin{tabularx}{\textwidth}{L{1.1cm}L{0.8cm}L{3.2cm}Y L{0.9cm}}
+\toprule
+t [s] & Parte & Stimolo & Osservato & Esito \\
+\midrule
+42,8 & T5a & sensore T a 150\,°C in FERM & nello stesso ciclo \tg{ControlloSospeso} TRUE, valvola ferma all'1,19\,\%, nessuna emergenza & OK \\
+44,8 & T5a & -- & allarme 2 dopo 2,0\,s; al ciclo dopo ERRORE 20; mosto vero 19,99--20,00\,°C & OK \\
+63,2 & T5a & guasto tolto, ACK, un solo Reset & STANDBY a 63,3\,s & OK \\
+75,4 & T5b & sensore P a 5\,bar in CARICO & nello stesso ciclo \tg{SfiatoForzato} e sfiato TRUE; High e High-High FALSE & OK \\
+77,4 & T5b & -- & allarme 9 dopo 2,0\,s; ERRORE con codice 10 & OK \\
+104,2 & T5b & guasto tolto, ACK, Reset & STANDBY, sfiato chiuso & OK \\
+135,0 & T5c & sensore P a $-1$\,bar in FERM & sfiato aperto nello stesso ciclo anche con la lettura bassa & OK \\
+137,0 & T5c & -- & allarme 9; ERRORE 20 & OK \\
+166,4 & T5c & guasto tolto, ACK, Reset & STANDBY, sfiato chiuso & OK \\
+185,4 & T5d & ReqMan, \tg{Man.VentValve} FALSE & MAN, sfiato chiuso & OK \\
+196,2 & T5d & sensore P a $-1$\,bar & sfiato aperto anche in MAN, nello stesso ciclo & OK \\
+198,2 & T5d & -- & allarme 9; ERRORE 20 (Mode resta 2) & OK \\
+216,8 & T5d & guasto tolto senza Reset & P di nuovo reale, allarme 9 memorizzato, sfiato ancora aperto per 20,3\,s & OK \\
+237,1 & T5d & ACK e Reset & STANDBY; sfiato chiuso come chiede \tg{Man.VentValve} & OK \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In nessuna parte sono scattati gli allarmi di pressione 4 e 5: con la misura non valida le soglie sono spente.
+Il ritardo degli allarmi 2 e 9 è sempre 2,0\,s reali.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{T5_grafico.pdf}
+\caption{Prova T5: fase e modalità, temperatura misurata (tagliata a 30\,°C) e vera, valvola del glicole e \tg{ControlloSospeso}, pressione misurata, sfiato forzato e comando, codici}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.85\textwidth}\centering
+\includegraphics[width=\textwidth]{T5/T5a_01_sensoreT_allarme2.png}
+\caption{T5a: sensore T a 150\,°C, PID congelato, mosto vero a 20\,°C}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}{0.85\textwidth}\centering
+\includegraphics[width=\textwidth]{T5/T5d_01b_MAN_sfiato_forzato.png}
+\caption{T5d: sfiato aperto in MAN con \tg{Man.VentValve} FALSE}
+\end{subfigure}
+\caption{Prova T5, tabella di controllo}
+\end{figure}
+
+In T5d, durante il MAN, la temperatura del mosto è salita da 20,0 a 21,9\,°C: in MAN la valvola del glicole resta al valore manuale (1,18\,\%) e il lievito scalda.
+È il comportamento del modo manuale e non riguarda i sensori.
+
+% ---------------------------------------------------------------- T6
+\FloatBarrier
+\subsection{Prova T6 -- Manuale e STOP}
+
+Lotto ALE in FERM a tino pieno.
+Prima del passaggio in MAN sono stati impostati \tg{Man.CoolingPump} = TRUE, \tg{Man.VentValve} = TRUE e \tg{Man.CoolingValve_pct} = 0.
+Il Trace registra 16 segnali per 300\,s reali; i primi 55\,s sono la preparazione.
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T6: passi e risultati}
+\small
+\begin{tabularx}{\textwidth}{L{1.2cm}L{3.6cm}Y L{0.9cm}}
+\toprule
+t [s] & Stimolo & Osservato & Esito \\
+\midrule
+59,7--79,6 & Start, inoculo & CARICO, poi FERM a livello 80\,\% & OK \\
+94,9 & ReqMan & Mode 2; fase ferma in FERM; tempo di fase fermo a 1530\,s; valvola del glicole ferma al 5,40\,\% & OK \\
+(a) 104,0 & \tg{Man.InletValve} TRUE a livello 80\,\% & carico chiuso (tino pieno) & OK \\
+(b) 114,2 & \tg{Man.OutletValve} TRUE senza consenso & scarico chiuso & OK \\
+(c) 119,5 & \tg{Consenso_Trasferimento} TRUE con carico e scarico richiesti insieme & da 119,5 a 130,2\,s (107 cicli) carico e scarico sempre 0, livello sempre 80,0\,\% & OK \\
+(d) 130,2 & \tg{Man.InletValve} FALSE & resta solo lo scarico con consenso: si apre, il livello scende & OK \\
+(e) 132,4 & \tg{Man.OutletValve} FALSE & scarico chiuso, livello 69\,\% & OK \\
+(f) 140,1--143,8 & consensi tolti, poi \tg{Man.InletValve} TRUE & carico chiuso: manca \tg{Consenso_Carico} & OK \\
+(g) 150,2 & \tg{Consenso_Carico} TRUE & carico aperto; a 152,4\,s chiuso da solo a livello 80\,\% con la richiesta ancora TRUE & OK \\
+164,3 & \tg{Man.CoolingValve_pct} = 40 & valvola al 40\,\% nello stesso ciclo; T da 19,5 a 6,6\,°C in 11\,s reali & OK \\
+175,5 & ReqAuto & Mode 1; tempo di fase riparte da 1530\,s; valvola dal 40\,\% allo 0,5\,\% in 10 cicli, senza gradino & OK \\
+213,6 & Stop in FERM & Mode 3, ERRORE 99; carico e scarico chiusi; pompa accesa, T 19,95--20,00\,°C; sfiato automatico (12 commutazioni tra 0,19 e 0,30\,bar) & OK \\
+213,6--246,8 & Start in STOP, poi Stop FALSE & Start ignorato; Mode resta 3, sequenza in ERRORE 99 & OK \\
+246,8 & un solo Reset & STANDBY; Mode 3; \tg{NotReadyCode} 1; pompa spenta & OK \\
+255,7 & ReqAuto & Mode 1; la sequenza resta in STANDBY per 44\,s, fino a fine registrazione & OK \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Il passo (c) è verificato ciclo per ciclo nel CSV: con carico e scarico richiesti insieme nessuna delle due valvole diventa TRUE, neanche per un ciclo.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{T6_grafico.pdf}
+\caption{Prova T6: fase e modalità, livello, richieste manuali e comandi reali di carico e scarico, valvola del glicole, temperatura e pressione}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{T6_passi.pdf}
+\caption{Prova T6: interblocchi in MAN, passi (a)--(g); richieste dell'operatore, comandi reali delle valvole e consensi}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.62\textwidth}\centering
+\includegraphics[width=\textwidth]{T6/T6_tabella_MAN.png}
+\caption{in MAN, passo (a)}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}{0.62\textwidth}\centering
+\includegraphics[width=\textwidth]{T6/T6_tabella_STOP.png}
+\caption{in STOP}
+\end{subfigure}
+\caption{Prova T6, tabella di controllo: sopra carico chiuso a tino pieno e tempo di fase fermo; sotto ERRORE 99, carico e scarico chiusi, pompa del glicole accesa}
+\end{figure}
+
+Dopo il ritorno in AUTO, con la valvola vicina allo 0\,\%, l'uscita del PID ha oscillato tra 0 e 4\,\% per circa 12\,s reali, poi si è stabilizzata.
+Non ha effetti sul processo: la temperatura risale verso il setpoint come previsto.
+La stessa oscillazione era già comparsa in una prova precedente; la riprendiamo tra gli sviluppi possibili (sezione~\ref{sec:sviluppi}).
+
+% ---------------------------------------------------------------- T7
+\FloatBarrier
+\subsection{Prova T7 -- Comunicazione OPC UA}
+
+Il server è configurato come nella sezione~\ref{sec:opcua}.
+Il client è uno script Python basato sulla libreria open source asyncua, collegato a \tg{opc.tcp://192.168.0.1:4840}.
+Lo script non usa né salva certificati, chiavi private o password.
+I comandi sono impulsi: TRUE, 0,5\,s di attesa, poi FALSE.
+Prima della prova, da TIA: \tg{Consenso_Serbatoio} e \tg{Consenso_Carico} TRUE, \tg{Consenso_Trasferimento} FALSE, impianto azzerato con \tg{ResetImpianto}.
+
+\textbf{Connessione e sicurezza.}
+Il server simulato offre un solo endpoint, None/Anonymous, con un proprio certificato e non con quello configurato in TIA.
+Secondo il manuale di S7-PLCSIM Advanced la CPU simulata ignora le impostazioni di sicurezza OPC UA di STEP 7, accetta tutti i certificati client e consente solo l'accesso anonimo.
+La tabella seguente viene da un'esecuzione precedente della T7, fatta con la stessa configurazione del server.
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T7: tentativi di connessione (esecuzione precedente)}
+\begin{tabular}{rll}
+\toprule
+\# & Tentativo & Risultato \\
+\midrule
+1 & senza sicurezza, anonimo & accettata \\
+2 & Basic256Sha256 Sign \& Encrypt, anonimo & rifiutata: endpoint non offerto \\
+3 & Basic256Sha256 Sign \& Encrypt, password errata & rifiutata: endpoint non offerto \\
+4 & Basic256Sha256 Sign \& Encrypt, utente operatore & rifiutata: endpoint non offerto \\
+5 & senza sicurezza, utente operatore & rifiutata: BadIdentityTokenInvalid \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La configurazione di sicurezza (Basic256Sha256, ospite disattivato, utente ``operatore'') è quindi pronta per la CPU reale, ma va verificata sull'hardware.
+
+\textbf{Visibilità, permessi e comandi.}
+
+\begin{table}[!htbp]
+\centering
+\caption{Prova T7: passi e risultati}
+\small
+\begin{tabularx}{\textwidth}{L{1.4cm}L{3.8cm}Y L{0.9cm}}
+\toprule
+Ora & Stimolo & Osservato & Esito \\
+\midrule
+18:27:49 & connessione None/anonimo & accettata & OK \\
+18:27:49 & browse di Objects $\rightarrow$ PLC\_1 & in DataBlocksGlobal c'è solo \tg{DB_OPCUA}; DataBlocksInstance, Inputs, Outputs, Memory, Timers e Counters sono vuote & OK \\
+18:27:49 & lettura di \tg{ns=3;s="DB_Process"."DI"."Consenso_Serbatoio"} & rifiutata: BadNodeIdUnknown, il nodo non esiste nel server & OK \\
+18:27:49 & lettura di UserAccessLevel dei 31 tag & 24 tag in sola lettura (Process, Control, Batch, Status, Alarms); 7 tag di \tg{Commands} in lettura e scrittura & OK \\
+18:27:49 & scrittura di 99.0 su \tg{Process.T_Fermenter} & rifiutata: BadNotWritable & OK \\
+18:27:52 & \tg{Commands.RecipeID} = 0 in STANDBY & accettato & OK \\
+18:27:54 & ReqAuto & Mode 3 $\rightarrow$ 1 & OK \\
+18:27:57 & Start & PhaseID 0 $\rightarrow$ 1 (CARICO), il livello sale & OK \\
+18:27:59 & \tg{Commands.RecipeID} = 1 durante il CARICO & ignorato: \tg{DB_Recipe.SelectedID} resta 0, \tg{Batch.RecipeID} 0 per tutto il log & OK \\
+18:28:19 & Stop & Mode 3, PhaseID 5 & OK \\
+18:28:24 & Reset & PhaseID 0, pompa del glicole spenta & OK \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{T7/T7_browse.png}
+\caption{Prova T7, uscita del client: browse di PLC\_1, tra i blocchi dati è visibile solo \tg{DB_OPCUA}}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{T7/T7_lettura_scrittura_comandi.png}
+\caption{Prova T7, uscita del client: lettura di \tg{DB_Process} rifiutata, 24 tag in sola lettura e 7 scrivibili, scrittura su \tg{Process.T_Fermenter} rifiutata, sequenza dei comandi}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{T7_comandi.pdf}
+\caption{Prova T7: modalità e fase, \tg{Commands.RecipeID} scritto dal client e \tg{Batch.RecipeID}, livello, letti via OPC UA ogni secondo}
+\end{figure}
+
+\textbf{Coerenza dei valori.}
+Questa verifica non è stata ripetuta sul progetto finale.
+È stata fatta prima della chiusura dei DB interni, quando il client poteva ancora leggere \tg{DB_Process}; \tg{FC_OPCUA}, che copia i valori in \tg{DB_OPCUA}, da allora non è cambiata.
+Per 239\,s reali il client ha letto ogni secondo, nella stessa richiesta, i tag di \tg{DB_OPCUA} e le variabili sorgente di \tg{DB_Process} (239 campioni).
+Differenza massima tra valore OPC UA e sorgente: temperatura 0,003\,°C, valvola del glicole 0,002\,\%, livello 0,5\,\%; fase, lotto, pressione, sfiato e pompa sempre identici.
+Le piccole differenze compaiono solo mentre il valore cambia: il server legge le variabili in modo asincrono rispetto all'OB30, quindi due nodi della stessa richiesta possono venire da due cicli consecutivi.
+Durante il carico il livello sale proprio di 0,5\,\% a ciclo.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{T7_coerenza.pdf}
+\caption{Prova T7, misura precedente alla chiusura dei DB interni: valori letti via OPC UA e sorgenti in \tg{DB_Process}. In quella esecuzione il lotto, rimasto in CARICO senza inoculo, è andato in ERRORE per timeout di carico.}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.62\textwidth}\centering
+\includegraphics[width=\textwidth]{T7_tia_policy.jpg}
+\caption{solo Basic256Sha256}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}{0.62\textwidth}\centering
+\includegraphics[width=\textwidth]{T7_tia_utente.jpg}
+\caption{ospite disattivato, utente ``operatore''}
+\end{subfigure}
+\caption{Configurazione di sicurezza del server in TIA Portal}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.62\textwidth}\centering
+\includegraphics[width=\textwidth]{T7_tia_licenza.jpg}
+\caption{licenza runtime small}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}{0.62\textwidth}\centering
+\includegraphics[width=\textwidth]{T7_plcsim_virtual_eth.png}
+\caption{PLCSIM Advanced con Virtual Eth. Adapter}
+\end{subfigure}
+\caption{Licenza OPC UA della CPU e istanza ``Fermentatore'' (192.168.0.1) in RUN}
+\end{figure}
+\FloatBarrier
