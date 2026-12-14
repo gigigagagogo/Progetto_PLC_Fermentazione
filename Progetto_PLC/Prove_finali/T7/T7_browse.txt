@@ -1,0 +1,22 @@
+Objects/Server
+Objects/DeviceSet
+Objects/PLC_1
+  DeviceManual: (vuota)
+  DeviceRevision: (vuota)
+  EngineeringRevision: (vuota)
+  HardwareRevision: (vuota)
+  Manufacturer: (vuota)
+  Model: (vuota)
+  OperatingMode: (vuota)
+  OrderNumber: (vuota)
+  RevisionCounter: (vuota)
+  SerialNumber: (vuota)
+  SoftwareRevision: (vuota)
+  Icon: (vuota)
+  Counters: Icon
+  DataBlocksGlobal: Icon, DB_OPCUA
+  DataBlocksInstance: Icon
+  Inputs: Icon
+  Memory: Icon
+  Outputs: Icon
+  Timers: Icon

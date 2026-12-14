@@ -1,0 +1,39 @@
+Requested session timeout to be 3600000ms, got 30000ms instead
+18:27:49  t=   0.0 s  connesso a opc.tcp://192.168.0.1:4840, policy None, utente anonimo
+18:27:49  t=   0.1 s  browse Objects/Server
+18:27:49  t=   0.1 s  browse Objects/DeviceSet
+18:27:49  t=   0.1 s  browse Objects/PLC_1
+18:27:49  t=   0.1 s  browse   DeviceManual: (vuota)
+18:27:49  t=   0.1 s  browse   DeviceRevision: (vuota)
+18:27:49  t=   0.1 s  browse   EngineeringRevision: (vuota)
+18:27:49  t=   0.1 s  browse   HardwareRevision: (vuota)
+18:27:49  t=   0.1 s  browse   Manufacturer: (vuota)
+18:27:49  t=   0.1 s  browse   Model: (vuota)
+18:27:49  t=   0.1 s  browse   OperatingMode: (vuota)
+18:27:49  t=   0.1 s  browse   OrderNumber: (vuota)
+18:27:49  t=   0.1 s  browse   RevisionCounter: (vuota)
+18:27:49  t=   0.1 s  browse   SerialNumber: (vuota)
+18:27:49  t=   0.1 s  browse   SoftwareRevision: (vuota)
+18:27:49  t=   0.1 s  browse   Icon: (vuota)
+18:27:49  t=   0.1 s  browse   Counters: Icon
+18:27:49  t=   0.1 s  browse   DataBlocksGlobal: Icon, DB_OPCUA
+18:27:49  t=   0.1 s  browse   DataBlocksInstance: Icon
+18:27:49  t=   0.1 s  browse   Inputs: Icon
+18:27:49  t=   0.1 s  browse   Memory: Icon
+18:27:49  t=   0.1 s  browse   Outputs: Icon
+18:27:49  t=   0.1 s  browse   Timers: Icon
+18:27:49  t=   0.1 s  lettura "DB_Process"."DI"."Consenso_Serbatoio" rifiutata: BadNodeIdUnknown
+18:27:49  t=   0.1 s  letti 31 tag: 24 sola lettura, 7 scrivibili
+18:27:49  t=   0.1 s  scrittura 99.0 su Process.T_Fermenter rifiutata: BadNotWritable
+18:27:52  t=   3.1 s  Commands.RecipeID = 0 in STANDBY
+18:27:54  t=   5.6 s  impulso Commands.ReqAuto (TRUE 0,5 s, poi FALSE)
+18:27:54  t=   5.6 s  Status.Mode = 1 (atteso 1) ok
+18:27:57  t=   8.2 s  impulso Commands.Start (TRUE 0,5 s, poi FALSE)
+18:27:57  t=   8.2 s  Batch.PhaseID = 1 (atteso 1 CARICO) ok
+18:27:59  t=  10.2 s  Commands.RecipeID = 1 durante CARICO (deve essere ignorato)
+18:28:19  t=  30.2 s  Batch.RecipeID = 0 (atteso 0)
+18:28:19  t=  30.7 s  impulso Commands.Stop (TRUE 0,5 s, poi FALSE)
+18:28:19  t=  30.7 s  Status.Mode = 3, Batch.PhaseID = 5 (atteso 3 e 5) ok
+18:28:24  t=  35.2 s  impulso Commands.Reset (TRUE 0,5 s, poi FALSE)
+18:28:24  t=  35.2 s  Batch.PhaseID = 0 (atteso 0 STANDBY) ok
+18:28:24  t=  35.2 s  Commands.RecipeID riportato a 0
