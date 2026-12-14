@@ -455,12 +455,14 @@ VERSION : 0.1
       P_High : Real := 0.45;
       P_HighHigh : Real := 0.6;
       Isteresi : Real := 0.02;
+      MisuraNonValida : Bool;
    END_VAR
 
    VAR_OUTPUT 
       ComandoSfiato : Bool;
       PressioneHigh : Bool;
       PressioneHighHigh : Bool;
+      SfiatoForzato : Bool;
    END_VAR
 
    VAR 
@@ -472,8 +474,9 @@ VERSION : 0.1
 
 BEGIN
 	// Controllo della pressione nel tino con la valvola di sfiato.
-	// Ingresso: P_Misurata, con le soglie di apertura e chiusura dello sfiato, High e High-High.
-	// Uscite: ComandoSfiato (richiesta a FB_Modes), PressioneHigh e PressioneHighHigh per FB_Alarms.
+	// Ingressi: P_Misurata, con le soglie di apertura e chiusura dello sfiato, High e High-High; MisuraNonValida.
+	// Uscite: ComandoSfiato (richiesta a FB_Modes), PressioneHigh e PressioneHighHigh per FB_Alarms,
+	// SfiatoForzato per FB_Modes (sfiato aperto in ogni modalita').
 	// Chiamato dall'OB30 (istanza "Pressione").
 	
 	// Sfiato con isteresi
@@ -500,10 +503,18 @@ BEGIN
 	    #memHighHigh := FALSE;
 	END_IF;
 	
+	// sensore di pressione guasto: sfiato aperto (posizione sicura), soglie High e High-High spente
+	IF #MisuraNonValida THEN
+	    #memSfiato := TRUE;
+	    #memHigh := FALSE;
+	    #memHighHigh := FALSE;
+	END_IF;
+	
 	// Uscite
 	#ComandoSfiato := #memSfiato OR #memHighHigh;
 	#PressioneHigh := #memHigh;
 	#PressioneHighHigh := #memHighHigh;
+	#SfiatoForzato := #memHighHigh OR #MisuraNonValida;
 	
 END_FUNCTION_BLOCK
 
@@ -1218,7 +1229,7 @@ VERSION : 0.1
       Req_InletValve : Bool;
       Req_OutletValve : Bool;
       Auto_VentValve : Bool;
-      PressioneHighHigh : Bool;
+      SfiatoForzato : Bool;
    END_VAR
 
    VAR_OUTPUT 
@@ -1250,7 +1261,7 @@ VERSION : 0.1
 
 BEGIN
 	// Modalita' AUTO/MAN/STOP; unico blocco che scrive le valvole di carico, scarico e sfiato.
-	// Ingressi: richieste di modo, richieste delle valvole dalla sequenza e dal controllo pressione, PressioneHighHigh.
+	// Ingressi: richieste di modo, richieste delle valvole dalla sequenza e dal controllo pressione, SfiatoForzato.
 	// Uscite: ModoAuto, Manuale, Stop e Mode; comandi delle valvole in DB_Process.DO.
 	// Interblocchi attivi in ogni modalita'. Chiamato dall'OB30 (istanza "Modi").
 	
@@ -1311,8 +1322,8 @@ BEGIN
 	    #Outlet := FALSE;
 	END_IF;
 	
-	// pressione alta-alta: sfiato forzato aperto
-	IF #PressioneHighHigh THEN
+	// pressione alta-alta o sensore di pressione guasto: sfiato forzato aperto, in ogni modalita'
+	IF #SfiatoForzato THEN
 	    #Vent := TRUE;
 	END_IF;
 	
@@ -1922,7 +1933,12 @@ BEGIN
 	    
 	    // --- 2.3 Controllo pressione: richiesta di sfiato e soglie ---
 	    // Non scrive la valvola: la richiesta (ComandoSfiato) va a FB_Modes
-	    "Pressione"(P_Misurata := "DB_Process".AI.P_Fermenter);
+	    "Pressione"(P_Misurata := "DB_Process".AI.P_Fermenter,
+	                // misura non valida subito, appena esce dal campo del sensore (-0,5..3 bar):
+	                // lo sfiato va in posizione sicura senza aspettare i 2 s dell'allarme
+	                MisuraNonValida := "Allarmi".AL_sensorePressione          // ciclo prima
+	                OR "DB_Process".AI.P_Fermenter < -0.5
+	                OR "DB_Process".AI.P_Fermenter > 3.0);
 	    
 	    // --- 2.4 Modi AUTO/MAN/STOP: unico a scrivere carico, scarico e sfiato ---
 	    // AUTO: ascolta sequenza e pressione; MAN: l'operatore (DB_Process.Man);
@@ -1933,7 +1949,7 @@ BEGIN
 	           Req_InletValve := "Sequenza".Req_InletValve,
 	           Req_OutletValve := "Sequenza".Req_OutletValve,
 	           Auto_VentValve := "Pressione".ComandoSfiato,
-	           PressioneHighHigh := "Pressione".PressioneHighHigh);
+	           SfiatoForzato := "Pressione".SfiatoForzato);
 	    
 	    // --- 2.5 Allarmi: guarda tutto, gestisce ACK/Reset, lampada e sirena ---
 	    "Allarmi"(T_Mosto := "DB_Process".AI.T_Fermenter,

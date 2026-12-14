@@ -8,7 +8,7 @@ VERSION : 0.1
       Req_InletValve : Bool;
       Req_OutletValve : Bool;
       Auto_VentValve : Bool;
-      PressioneHighHigh : Bool;
+      SfiatoForzato : Bool;
    END_VAR
 
    VAR_OUTPUT 
@@ -40,7 +40,7 @@ VERSION : 0.1
 
 BEGIN
 	// Modalita' AUTO/MAN/STOP; unico blocco che scrive le valvole di carico, scarico e sfiato.
-	// Ingressi: richieste di modo, richieste delle valvole dalla sequenza e dal controllo pressione, PressioneHighHigh.
+	// Ingressi: richieste di modo, richieste delle valvole dalla sequenza e dal controllo pressione, SfiatoForzato.
 	// Uscite: ModoAuto, Manuale, Stop e Mode; comandi delle valvole in DB_Process.DO.
 	// Interblocchi attivi in ogni modalita'. Chiamato dall'OB30 (istanza "Modi").
 	
@@ -101,8 +101,8 @@ BEGIN
 	    #Outlet := FALSE;
 	END_IF;
 	
-	// pressione alta-alta: sfiato forzato aperto
-	IF #PressioneHighHigh THEN
+	// pressione alta-alta o sensore di pressione guasto: sfiato forzato aperto, in ogni modalita'
+	IF #SfiatoForzato THEN
 	    #Vent := TRUE;
 	END_IF;
 	

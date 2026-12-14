@@ -86,7 +86,12 @@ BEGIN
 	    
 	    // --- 2.3 Controllo pressione: richiesta di sfiato e soglie ---
 	    // Non scrive la valvola: la richiesta (ComandoSfiato) va a FB_Modes
-	    "Pressione"(P_Misurata := "DB_Process".AI.P_Fermenter);
+	    "Pressione"(P_Misurata := "DB_Process".AI.P_Fermenter,
+	                // misura non valida subito, appena esce dal campo del sensore (-0,5..3 bar):
+	                // lo sfiato va in posizione sicura senza aspettare i 2 s dell'allarme
+	                MisuraNonValida := "Allarmi".AL_sensorePressione          // ciclo prima
+	                OR "DB_Process".AI.P_Fermenter < -0.5
+	                OR "DB_Process".AI.P_Fermenter > 3.0);
 	    
 	    // --- 2.4 Modi AUTO/MAN/STOP: unico a scrivere carico, scarico e sfiato ---
 	    // AUTO: ascolta sequenza e pressione; MAN: l'operatore (DB_Process.Man);
@@ -97,7 +102,7 @@ BEGIN
 	           Req_InletValve := "Sequenza".Req_InletValve,
 	           Req_OutletValve := "Sequenza".Req_OutletValve,
 	           Auto_VentValve := "Pressione".ComandoSfiato,
-	           PressioneHighHigh := "Pressione".PressioneHighHigh);
+	           SfiatoForzato := "Pressione".SfiatoForzato);
 	    
 	    // --- 2.5 Allarmi: guarda tutto, gestisce ACK/Reset, lampada e sirena ---
 	    "Allarmi"(T_Mosto := "DB_Process".AI.T_Fermenter,
