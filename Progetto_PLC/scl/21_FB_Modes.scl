@@ -1,0 +1,108 @@
+﻿FUNCTION_BLOCK "FB_Modes"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      ReqAuto : Bool;
+      ReqMan : Bool;
+      ReqStop : Bool;
+      Req_InletValve : Bool;
+      Req_OutletValve : Bool;
+      Auto_VentValve : Bool;
+      PressioneHighHigh : Bool;
+   END_VAR
+
+   VAR_OUTPUT 
+      ModoAuto : Bool;
+      Manuale : Bool;
+      Stop : Bool;
+      Mode : Int;
+   END_VAR
+
+   VAR 
+      memMode : Int := 3;
+      AutoEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      ManEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+   END_VAR
+
+   VAR_TEMP 
+      Inlet : Bool;
+      Outlet : Bool;
+      Vent : Bool;
+   END_VAR
+
+   VAR CONSTANT 
+      MODE_AUTO : Int := 1;
+      MODE_MAN : Int := 2;
+      MODE_STOP : Int := 3;
+      LIV_ALTO : Real := 80.0;
+   END_VAR
+
+
+BEGIN
+	// ================= 1. GESTIONE MODALITA' =================
+	#AutoEdge(CLK := #ReqAuto);
+	#ManEdge(CLK := #ReqMan);
+	
+	// STOP ha la priorita' su tutto ed e' sempre accettato
+	IF #ReqStop THEN
+	    #memMode := #MODE_STOP;
+	ELSIF #AutoEdge.Q THEN
+	    #memMode := #MODE_AUTO;
+	ELSIF #ManEdge.Q THEN
+	    #memMode := #MODE_MAN;
+	END_IF;
+	
+	#Mode := #memMode;
+	#ModoAuto := (#memMode = #MODE_AUTO);
+	#Manuale := (#memMode = #MODE_MAN);
+	#Stop := (#memMode = #MODE_STOP);
+	"DB_Process".Seq.Mode := #memMode;
+	
+	// ================= 2. SCELTA DEI COMANDI =================
+	CASE #memMode OF
+	    #MODE_AUTO:                                   // comanda la sequenza
+	        #Inlet := #Req_InletValve;
+	        #Outlet := #Req_OutletValve;
+	        #Vent := #Auto_VentValve;
+	    #MODE_MAN:                                    // comanda l'operatore
+	        #Inlet := "DB_Process".Man.InletValve;
+	        #Outlet := "DB_Process".Man.OutletValve;
+	        #Vent := "DB_Process".Man.VentValve;
+	    ELSE                                          // STOP: niente prodotto in movimento
+	        #Inlet := FALSE;
+	        #Outlet := FALSE;
+	        #Vent := #Auto_VentValve;                 // la pressione resta gestita
+	END_CASE;
+	
+	// ================= 3. INTERBLOCCHI (in ogni modalita') =================
+	// serbatoio pieno: niente carico
+	IF "DB_Process".AI.Level >= #LIV_ALTO THEN
+	    #Inlet := FALSE;
+	END_IF;
+	
+	// carico solo se la linea del mosto e' pronta (come lo scarico con Consenso_Trasferimento)
+	IF NOT "DB_Process".DI.Consenso_Carico THEN
+	    #Inlet := FALSE;
+	END_IF;
+	
+	// carico e scarico insieme non hanno senso: chiudo entrambi
+	IF #Inlet AND #Outlet THEN
+	    #Inlet := FALSE;
+	    #Outlet := FALSE;
+	END_IF;
+	
+	// scarico solo se la destinazione e' pronta
+	IF NOT "DB_Process".DI.Consenso_Trasferimento THEN
+	    #Outlet := FALSE;
+	END_IF;
+	
+	// pressione alta-alta: sfiato forzato aperto
+	IF #PressioneHighHigh THEN
+	    #Vent := TRUE;
+	END_IF;
+	
+	// ================= 4. USCITE VERSO GLI ATTUATORI =================
+	"DB_Process"."DO".InletValveCmd := #Inlet;
+	"DB_Process"."DO".OutletValveCmd := #Outlet;
+	"DB_Process"."DO".VentValveCmd := #Vent;
+END_FUNCTION_BLOCK

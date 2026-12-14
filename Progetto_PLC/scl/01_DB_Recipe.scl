@@ -1,0 +1,57 @@
+﻿TYPE "typeRecipe"
+VERSION : 0.1
+   STRUCT
+      "Name" : String[20];
+      T_InoculoMin : Real;
+      T_InoculoMax : Real;
+      SP_Inoculo : Real;
+      Level_Min : Real;
+      SP_Ferm : Real;
+      Durata_Ferm : Real;
+      SP_Finale : Real;
+      Durata_Finale : Real;
+      RampaMax : Real;
+      Timeout_Carico : Real;
+   END_STRUCT;
+
+END_TYPE
+
+
+DATA_BLOCK "DB_Recipe"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR RETAIN
+      SelectedID : Int;
+      Recipes { S7_SetPoint := 'False'} : Array[0..1] of "typeRecipe";
+   END_VAR
+   VAR 
+      Active : "typeRecipe";
+   END_VAR
+
+
+BEGIN
+   Recipes[0]."Name" := 'ALE';
+   Recipes[0].T_InoculoMin := 18.0;
+   Recipes[0].T_InoculoMax := 22.0;
+   Recipes[0].SP_Inoculo := 20.0;
+   Recipes[0].Level_Min := 80.0;
+   Recipes[0].SP_Ferm := 20.0;
+   Recipes[0].Durata_Ferm := 345600.0;
+   Recipes[0].SP_Finale := 16.0;
+   Recipes[0].Durata_Finale := 86400.0;
+   Recipes[0].RampaMax := 1.0;
+   Recipes[0].Timeout_Carico := 14400.0;
+   Recipes[1]."Name" := 'LAGER';
+   Recipes[1].T_InoculoMin := 8.0;
+   Recipes[1].T_InoculoMax := 12.0;
+   Recipes[1].SP_Inoculo := 10.0;
+   Recipes[1].Level_Min := 80.0;
+   Recipes[1].SP_Ferm := 10.0;
+   Recipes[1].Durata_Ferm := 1209600.0;
+   Recipes[1].SP_Finale := 15.0;
+   Recipes[1].Durata_Finale := 172800.0;
+   Recipes[1].RampaMax := 1.0;
+   Recipes[1].Timeout_Carico := 14400.0;
+
+END_DATA_BLOCK

@@ -1,0 +1,62 @@
+﻿DATA_BLOCK "DB_Process"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR 
+      AI : Struct
+         T_Fermenter : Real;
+         P_Fermenter : Real;
+         Level : Real;
+      END_STRUCT;
+      DI : Struct
+         InoculoRichiesta : Bool;
+         Consenso_Serbatoio : Bool;
+         Consenso_Carico : Bool;
+         Consenso_Trasferimento : Bool;
+         CoolingPump_Fbk : Bool;
+         InletValve_Fbk : Bool;
+         VentValve_Fbk : Bool;
+      END_STRUCT;
+      AO : Struct
+         Valve_CoolingCmd : Real;
+      END_STRUCT;
+      DO : Struct
+         InletValveCmd : Bool;
+         VentValveCmd : Bool;
+         CoolingPumpCmd : Bool;
+         AlarmLamp : Bool;
+         OutletValveCmd : Bool;
+         AlarmHorn : Bool;
+      END_STRUCT;
+      Cmd : Struct
+         Start : Bool;
+         Reset : Bool;
+         Ack : Bool;
+         ReqAuto : Bool;
+         ReqMan : Bool;
+         ReqStop : Bool;
+      END_STRUCT;
+      Man : Struct
+         InletValve : Bool;
+         OutletValve : Bool;
+         VentValve : Bool;
+         CoolingValve_pct : Real;
+         CoolingPump : Bool;
+      END_STRUCT;
+      Seq : Struct
+         BatchID : Int;
+         RecipeID : Int;
+         RecipeState : Int;
+         PhaseID : Int;
+         PhaseElapsedTime : Real;
+         BatchElapsedTime : Real;
+         PhaseProgress : Real;
+         ErrorCode : Int;
+         Mode : Int;
+      END_STRUCT;
+   END_VAR
+
+
+BEGIN
+
+END_DATA_BLOCK
