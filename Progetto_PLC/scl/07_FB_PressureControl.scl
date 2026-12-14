@@ -24,6 +24,11 @@ VERSION : 0.1
 
 
 BEGIN
+	// Controllo della pressione nel tino con la valvola di sfiato.
+	// Ingresso: P_Misurata, con le soglie di apertura e chiusura dello sfiato, High e High-High.
+	// Uscite: ComandoSfiato (richiesta a FB_Modes), PressioneHigh e PressioneHighHigh per FB_Alarms.
+	// Chiamato dall'OB30 (istanza "Pressione").
+	
 	// Sfiato con isteresi
 	// sopra P_Apertura apre, sotto P_Chiusura chiude,
 	// in mezzo non cambia niente
@@ -37,7 +42,7 @@ BEGIN
 	
 	IF #P_Misurata >= #P_High THEN
 	    #memHigh := TRUE;
-	ELSIF #P_Misurata <= (#P_High - #Isteresi) THEN // si deve spegnere un po sotto la soglia di cui si è acceso
+	ELSIF #P_Misurata <= (#P_High - #Isteresi) THEN // si spegne un po' sotto la soglia a cui si è acceso
 	    #memHigh := FALSE;
 	END_IF;
 	

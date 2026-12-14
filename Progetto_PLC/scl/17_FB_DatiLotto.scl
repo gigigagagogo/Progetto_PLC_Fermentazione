@@ -35,6 +35,11 @@ VERSION : 0.1
 
 
 BEGIN
+	// Dati del lotto: inizio e fine, campioni periodici di T e P, statistiche, numero di allarmi.
+	// Ingressi: LottoInCorso dalla sequenza, misure, setpoint, fase e validita' delle misure.
+	// Scrive in DB_Lotto e registra gli eventi 10 (inizio), 11 (fine) e 12 (cambio fase) con FC_ScriviEvento.
+	// Chiamato dall'OB30 (istanza "DatiLotto").
+	
 	// tempo di processo
 	#dt := #TempoCampionamento_s * #ScalaTempo;
 	
@@ -60,7 +65,7 @@ BEGIN
 	    #memTempoDaUltimoCampione_s := #IntervalloCampionamento_min * 60.0;
 	    #memNumeroValoriT := 1;
 	    
-	    // registro l'evento di nizio lotto (10) nel registro eventi
+	    // registro l'evento di inizio lotto (10) nel registro eventi
 	    "FC_ScriviEvento"(CodiceAllarme := 0,
 	                      TipoEvento := 10,
 	                      T_Mosto := #T_Mosto,

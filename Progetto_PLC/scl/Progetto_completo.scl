@@ -236,6 +236,12 @@ VERSION : 0.1
 
 
 BEGIN
+	// Sequenza del lotto: STANDBY, CARICO, FERMENTAZIONE, FINALE, FINE, ERRORE.
+	// Ingressi: Start, Reset, Stop e ModoAuto, AllarmeBloccante da FB_Alarms, dt in s di processo.
+	// Uscite: PID_Enable e SP_target per il PID, richieste delle valvole di carico e scarico per FB_Modes.
+	// Legge ricetta e misure da DB_Recipe e DB_Process, scrive fase e tempi in DB_Process.Seq.
+	// Chiamato dall'OB30 (istanza "Sequenza").
+	
 	// fronte di salita di START: un clic = un avvio
 	#StartEdge(CLK := #Start);
 	#InoculoEdge(CLK := "DB_Process".DI.InoculoRichiesta);
@@ -245,12 +251,12 @@ BEGIN
 	#ProcessReady := FALSE;
 	
 	// cronometri: avanzano solo in AUTO (in MAN la sequenza e' congelata)
-	IF #ModoAuto AND #State <> #PH_STANDBY AND #State <> #PH_ERRORE THEN   // MODIFICA: aggiunto ModoAuto
+	IF #ModoAuto AND #State <> #PH_STANDBY AND #State <> #PH_ERRORE THEN
 	    "DB_Process".Seq.PhaseElapsedTime := "DB_Process".Seq.PhaseElapsedTime + #dt;
 	    "DB_Process".Seq.BatchElapsedTime := "DB_Process".Seq.BatchElapsedTime + #dt;
 	END_IF;
 	
-	// MODIFICA: STOP dall'operatore, arresto controllato, il lotto si interrompe
+	// STOP dall'operatore: arresto controllato, il lotto si interrompe
 	IF #Stop AND #State <> #PH_STANDBY AND #State <> #PH_ERRORE THEN
 	    "DB_Process".Seq.ErrorCode := 99;            // arresto da operatore
 	    #State := #PH_ERRORE;
@@ -284,10 +290,10 @@ BEGIN
 	        #ProcessReady := (#NotReadyCode = 0);
 	        
 	        // stato di riposo
-	        #Req_InletValve := FALSE;                     // MODIFICA
+	        #Req_InletValve := FALSE;
 	        #PID_Enable := FALSE;
 	        #InoculoAbilitato := FALSE;
-	        #Req_OutletValve := FALSE;                    // MODIFICA
+	        #Req_OutletValve := FALSE;
 	        #ProcessoCompletato := FALSE;
 	        #DisponibileTrasferimento := FALSE;
 	        
@@ -313,16 +319,16 @@ BEGIN
 	        END_IF;
 	        
 	        IF #CaricoFatto THEN
-	            #Req_InletValve := FALSE;                 // MODIFICA
+	            #Req_InletValve := FALSE;
 	        ELSE
-	            #Req_InletValve := TRUE;                  // MODIFICA
+	            #Req_InletValve := TRUE;
 	        END_IF;
 	        
 	        #InoculoAbilitato := #CaricoFatto
 	        AND "DB_Process".AI.T_Fermenter >= "DB_Recipe".Active.T_InoculoMin
 	        AND "DB_Process".AI.T_Fermenter <= "DB_Recipe".Active.T_InoculoMax
 	        AND NOT #AllarmeBloccante
-	        AND #ModoAuto;                                // MODIFICA: in MAN niente inoculo
+	        AND #ModoAuto;                                // in MAN niente inoculo
 	        
 	        // guasti e timeout
 	        IF #AllarmeBloccante THEN
@@ -334,7 +340,7 @@ BEGIN
 	        ELSIF #InoculoEdge.Q THEN
 	            IF #InoculoAbilitato THEN
 	                // caso A: condizioni ok, parte la fermentazione
-	                #Req_InletValve := FALSE;             // MODIFICA
+	                #Req_InletValve := FALSE;
 	                "DB_Process".Seq.PhaseElapsedTime := 0.0;
 	                #InoculoRifiutato := FALSE;
 	                #InoculoAbilitato := FALSE;
@@ -401,9 +407,9 @@ BEGIN
 	        END_IF;
 	        
 	    #PH_ERRORE:
-	        #Req_InletValve := FALSE;                     // MODIFICA
+	        #Req_InletValve := FALSE;
 	        #InoculoAbilitato := FALSE;
-	        #Req_OutletValve := FALSE;                    // MODIFICA
+	        #Req_OutletValve := FALSE;
 	        #ProcessoCompletato := FALSE;
 	        #DisponibileTrasferimento := FALSE;
 	        #PID_Enable := TRUE;
@@ -458,6 +464,11 @@ VERSION : 0.1
 
 
 BEGIN
+	// Controllo della pressione nel tino con la valvola di sfiato.
+	// Ingresso: P_Misurata, con le soglie di apertura e chiusura dello sfiato, High e High-High.
+	// Uscite: ComandoSfiato (richiesta a FB_Modes), PressioneHigh e PressioneHighHigh per FB_Alarms.
+	// Chiamato dall'OB30 (istanza "Pressione").
+	
 	// Sfiato con isteresi
 	// sopra P_Apertura apre, sotto P_Chiusura chiude,
 	// in mezzo non cambia niente
@@ -471,7 +482,7 @@ BEGIN
 	
 	IF #P_Misurata >= #P_High THEN
 	    #memHigh := TRUE;
-	ELSIF #P_Misurata <= (#P_High - #Isteresi) THEN // si deve spegnere un po sotto la soglia di cui si è acceso
+	ELSIF #P_Misurata <= (#P_High - #Isteresi) THEN // si spegne un po' sotto la soglia a cui si è acceso
 	    #memHigh := FALSE;
 	END_IF;
 	
@@ -572,6 +583,11 @@ VERSION : 0.1
 
 
 BEGIN
+	// Gestione dei 9 allarmi: rilevamento con ritardo, memoria, Riconosci e Reset.
+	// Ingressi: misure di temperatura e pressione, soglie di pressione, comandi e conferme degli attuatori.
+	// Uscite: singoli allarmi, AllarmeBloccante per la sequenza, AllarmeAttivo, CodiceAllarme, lampada e sirena.
+	// Chiamato dall'OB30 (istanza "Allarmi").
+	
 	// Riconosci e reset   
 	#fronteRiconosci(CLK := #Riconosci);
 	#fronteReset(CLK := #Reset);
@@ -833,11 +849,16 @@ VERSION : 0.1
       K_CALORE_LIEVITO : Real := 0.004;
       K_CO2 : Real := 0.0003;
       K_SFIATO : Real := 0.01;
-      LIV_FONDO : Real := 1.0;   // sotto questo livello il tino e' vuoto (deve essere uguale a LIV_VUOTO della sequenza)
+      LIV_FONDO : Real := 1.0;   // sotto questo livello il tino e' vuoto (stesso valore di LIV_VUOTO della sequenza)
    END_VAR
 
 
 BEGIN
+	// Modello del tino: livello, temperatura del mosto e del glicole, densita' e pressione.
+	// Ingressi: comandi di valvole e pompa letti da DB_Process, calore extra e CO2 per i disturbi simulati.
+	// Uscite: misure simulate, che l'OB30 copia negli ingressi analogici di DB_Process.
+	// Chiamato dall'OB30 (istanza "Tino") al posto dell'impianto reale.
+	
 	IF NOT #Initialized OR #Reset THEN
 	    #memT_Mosto := 20.0;
 	    #memLivello := 0.0;
@@ -912,7 +933,7 @@ BEGIN
 	#CaloreDistribuito;
 	#memT_Mosto := #memT_Mosto + #deltaTemp * #StepTime;
 	
-	// ===== Pressione: la CO2 la fa salire, lo sfiato la fa scendere =====
+	// Pressione: la CO2 la fa salire, lo sfiato la fa scendere
 	#DeltaPressione := #K_CO2 * #MoltiplicatoreCO2 * #AttivitaLievito;
 	IF #ValvolaSfiatoAperta THEN
 	    #DeltaPressione := #DeltaPressione - #K_SFIATO * #memP_Tino;
@@ -985,6 +1006,12 @@ VERSION : 0.1
 
 
 BEGIN
+	// PID della temperatura del mosto ad azione inversa: raffredda con il glicole.
+	// Ingressi: Abilita e Setpoint dalla sequenza, T_Misurata, modo manuale, MisuraNonValida.
+	// Uscite: UscitaValvola_pct e ComandoPompa del glicole, setpoint a rampa, saturazione ed emergenza.
+	// Rampa sul setpoint, anti-windup, passaggio MAN/AUTO senza salti, raffreddamento di emergenza.
+	// Chiamato dall'OB30 (istanza "PID_Temperatura").
+	
 	// tempo di campionamento
 	#dt := #TempoCampionamento_s * #ScalaTempo;
 	
@@ -1137,7 +1164,10 @@ VERSION : 0.1
 
 
 BEGIN
-	// Scrive una riga nel registro eventi di DB_Alarms 
+	// Scrive una riga nel registro eventi di DB_Alarms (buffer circolare di 50 righe).
+	// Ingressi: codice allarme, tipo di evento, misure, setpoint, lotto e fase.
+	// Aggiorna anche UltimoEvento, Indice e NumeroEventi.
+	// Chiamata da FB_RegistroEventi e FB_DatiLotto.
 	
 	// leggo data e ora locali
 	#EsitoOrologio := RD_LOC_T(OUT => #Riga.DataOra);
@@ -1212,7 +1242,12 @@ VERSION : 0.1
 
 
 BEGIN
-	// ================= 1. GESTIONE MODALITA' =================
+	// Modalita' AUTO/MAN/STOP; unico blocco che scrive le valvole di carico, scarico e sfiato.
+	// Ingressi: richieste di modo, richieste delle valvole dalla sequenza e dal controllo pressione, PressioneHighHigh.
+	// Uscite: ModoAuto, Manuale, Stop e Mode; comandi delle valvole in DB_Process.DO.
+	// Interblocchi attivi in ogni modalita'. Chiamato dall'OB30 (istanza "Modi").
+	
+	// 1. Gestione della modalita'
 	#AutoEdge(CLK := #ReqAuto);
 	#ManEdge(CLK := #ReqMan);
 	
@@ -1231,7 +1266,7 @@ BEGIN
 	#Stop := (#memMode = #MODE_STOP);
 	"DB_Process".Seq.Mode := #memMode;
 	
-	// ================= 2. SCELTA DEI COMANDI =================
+	// 2. Scelta dei comandi
 	CASE #memMode OF
 	    #MODE_AUTO:                                   // comanda la sequenza
 	        #Inlet := #Req_InletValve;
@@ -1247,7 +1282,7 @@ BEGIN
 	        #Vent := #Auto_VentValve;                 // la pressione resta gestita
 	END_CASE;
 	
-	// ================= 3. INTERBLOCCHI (in ogni modalita') =================
+	// 3. Interblocchi (in ogni modalita')
 	// serbatoio pieno: niente carico
 	IF "DB_Process".AI.Level >= #LIV_ALTO THEN
 	    #Inlet := FALSE;
@@ -1274,7 +1309,7 @@ BEGIN
 	    #Vent := TRUE;
 	END_IF;
 	
-	// ================= 4. USCITE VERSO GLI ATTUATORI =================
+	// 4. Uscite verso gli attuatori
 	"DB_Process"."DO".InletValveCmd := #Inlet;
 	"DB_Process"."DO".OutletValveCmd := #Outlet;
 	"DB_Process"."DO".VentValveCmd := #Vent;
@@ -1317,6 +1352,11 @@ VERSION : 0.1
 
 
 BEGIN
+	// Dati del lotto: inizio e fine, campioni periodici di T e P, statistiche, numero di allarmi.
+	// Ingressi: LottoInCorso dalla sequenza, misure, setpoint, fase e validita' delle misure.
+	// Scrive in DB_Lotto e registra gli eventi 10 (inizio), 11 (fine) e 12 (cambio fase) con FC_ScriviEvento.
+	// Chiamato dall'OB30 (istanza "DatiLotto").
+	
 	// tempo di processo
 	#dt := #TempoCampionamento_s * #ScalaTempo;
 	
@@ -1342,7 +1382,7 @@ BEGIN
 	    #memTempoDaUltimoCampione_s := #IntervalloCampionamento_min * 60.0;
 	    #memNumeroValoriT := 1;
 	    
-	    // registro l'evento di nizio lotto (10) nel registro eventi
+	    // registro l'evento di inizio lotto (10) nel registro eventi
 	    "FC_ScriviEvento"(CodiceAllarme := 0,
 	                      TipoEvento := 10,
 	                      T_Mosto := #T_Mosto,
@@ -1612,6 +1652,11 @@ VERSION : 0.1
 
 
 BEGIN
+	// Registro eventi: una riga quando un allarme scatta, viene riconosciuto o resettato.
+	// Ingressi: i 9 allarmi di FB_Alarms, Riconosci, CodiceAllarme e i dati di processo da salvare.
+	// Scrive in DB_Alarms tramite FC_ScriviEvento.
+	// Chiamato dall'OB30 (istanza "RegistroEventi").
+	
 	// raccolgo gli allarmi in un array
 	// La posizione nell'array = codice allarme di FB_Alarms
 	#Allarmi[1] := #AL_Scostamento;
@@ -1706,11 +1751,10 @@ FUNCTION "FC_OPCUA" : Void
 VERSION : 0.1
 
 BEGIN
-	// =====================================================================
-	// FC_OPCUA: interfaccia verso il server OPC UA
-	// A) processo -> DB_OPCUA  (gruppi in sola lettura)
-	// B) DB_OPCUA.Commands -> DB_Process.Cmd  (unico gruppo scrivibile)
-	// =====================================================================
+	// Interfaccia verso il server OPC UA.
+	// A) misure, setpoint, dati del lotto, stato e allarmi copiati in DB_OPCUA (gruppi in sola lettura).
+	// B) comandi di DB_OPCUA.Commands copiati in DB_Process.Cmd (unico gruppo scrivibile).
+	// Chiamata dall'OB30 come ultimo blocco del ciclo.
 	
 	REGION A. PROCESSO -> OPC UA (sola lettura)
 	    // --- Process: misure ---
@@ -1803,10 +1847,10 @@ BEGIN
 	           AND NOT "DB_Comandi".GuastoPompa,      // guasto: la pompa non gira
 	           ValvolaGlicole_pct := "DB_Process".AO.Valve_CoolingCmd,
 	           LievitoInoculato := "Sequenza".LievitoInoculato,   // il lievito è nel tino
-	           CaloreDistribuito := "DB_Comandi".CaloreExtra,    // perturbazione (test T2)
+	           CaloreDistribuito := "DB_Comandi".CaloreExtra,    // calore extra simulato (disturbo termico)
 	           ValvolaSfiatoAperta := "DB_Process"."DO".VentValveCmd
 	           AND NOT "DB_Comandi".GuastoValvolaSfiato, // guasto: sfiato bloccato chiuso
-	           MoltiplicatoreCO2 := "DB_Comandi".MoltiplicatoreCO2,           // test T3
+	           MoltiplicatoreCO2 := "DB_Comandi".MoltiplicatoreCO2,           // aumento simulato della produzione di CO2
 	           Reset := "DB_Comandi".ResetImpianto);
 	    
 	    // --- Sensori: le misure del tino vanno negli ingressi analogici ---

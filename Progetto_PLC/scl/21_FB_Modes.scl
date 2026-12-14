@@ -39,7 +39,12 @@ VERSION : 0.1
 
 
 BEGIN
-	// ================= 1. GESTIONE MODALITA' =================
+	// Modalita' AUTO/MAN/STOP; unico blocco che scrive le valvole di carico, scarico e sfiato.
+	// Ingressi: richieste di modo, richieste delle valvole dalla sequenza e dal controllo pressione, PressioneHighHigh.
+	// Uscite: ModoAuto, Manuale, Stop e Mode; comandi delle valvole in DB_Process.DO.
+	// Interblocchi attivi in ogni modalita'. Chiamato dall'OB30 (istanza "Modi").
+	
+	// 1. Gestione della modalita'
 	#AutoEdge(CLK := #ReqAuto);
 	#ManEdge(CLK := #ReqMan);
 	
@@ -58,7 +63,7 @@ BEGIN
 	#Stop := (#memMode = #MODE_STOP);
 	"DB_Process".Seq.Mode := #memMode;
 	
-	// ================= 2. SCELTA DEI COMANDI =================
+	// 2. Scelta dei comandi
 	CASE #memMode OF
 	    #MODE_AUTO:                                   // comanda la sequenza
 	        #Inlet := #Req_InletValve;
@@ -74,7 +79,7 @@ BEGIN
 	        #Vent := #Auto_VentValve;                 // la pressione resta gestita
 	END_CASE;
 	
-	// ================= 3. INTERBLOCCHI (in ogni modalita') =================
+	// 3. Interblocchi (in ogni modalita')
 	// serbatoio pieno: niente carico
 	IF "DB_Process".AI.Level >= #LIV_ALTO THEN
 	    #Inlet := FALSE;
@@ -101,7 +106,7 @@ BEGIN
 	    #Vent := TRUE;
 	END_IF;
 	
-	// ================= 4. USCITE VERSO GLI ATTUATORI =================
+	// 4. Uscite verso gli attuatori
 	"DB_Process"."DO".InletValveCmd := #Inlet;
 	"DB_Process"."DO".OutletValveCmd := #Outlet;
 	"DB_Process"."DO".VentValveCmd := #Vent;

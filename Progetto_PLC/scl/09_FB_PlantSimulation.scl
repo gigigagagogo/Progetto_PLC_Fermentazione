@@ -53,11 +53,16 @@ VERSION : 0.1
       K_CALORE_LIEVITO : Real := 0.004;
       K_CO2 : Real := 0.0003;
       K_SFIATO : Real := 0.01;
-      LIV_FONDO : Real := 1.0;   // sotto questo livello il tino e' vuoto (deve essere uguale a LIV_VUOTO della sequenza)
+      LIV_FONDO : Real := 1.0;   // sotto questo livello il tino e' vuoto (stesso valore di LIV_VUOTO della sequenza)
    END_VAR
 
 
 BEGIN
+	// Modello del tino: livello, temperatura del mosto e del glicole, densita' e pressione.
+	// Ingressi: comandi di valvole e pompa letti da DB_Process, calore extra e CO2 per i disturbi simulati.
+	// Uscite: misure simulate, che l'OB30 copia negli ingressi analogici di DB_Process.
+	// Chiamato dall'OB30 (istanza "Tino") al posto dell'impianto reale.
+	
 	IF NOT #Initialized OR #Reset THEN
 	    #memT_Mosto := 20.0;
 	    #memLivello := 0.0;
@@ -83,7 +88,7 @@ BEGIN
 	END_IF;
 	
 	#memLivello := LIMIT(MN := 0.0, IN := #memLivello, MX := #LIV_MAX);
-
+	
 	// Scarico: l'ultimo fondo esce tutto, il tino resta vuoto davvero
 	IF #ValvolaScaricoAperta AND #memLivello <= #LIV_FONDO THEN
 	    #memLivello := 0.0;
@@ -132,7 +137,7 @@ BEGIN
 	#CaloreDistribuito;
 	#memT_Mosto := #memT_Mosto + #deltaTemp * #StepTime;
 	
-	// ===== Pressione: la CO2 la fa salire, lo sfiato la fa scendere =====
+	// Pressione: la CO2 la fa salire, lo sfiato la fa scendere
 	#DeltaPressione := #K_CO2 * #MoltiplicatoreCO2 * #AttivitaLievito;
 	IF #ValvolaSfiatoAperta THEN
 	    #DeltaPressione := #DeltaPressione - #K_SFIATO * #memP_Tino;

@@ -33,6 +33,11 @@ VERSION : 0.1
 
 
 BEGIN
+	// Registro eventi: una riga quando un allarme scatta, viene riconosciuto o resettato.
+	// Ingressi: i 9 allarmi di FB_Alarms, Riconosci, CodiceAllarme e i dati di processo da salvare.
+	// Scrive in DB_Alarms tramite FC_ScriviEvento.
+	// Chiamato dall'OB30 (istanza "RegistroEventi").
+	
 	// raccolgo gli allarmi in un array
 	// La posizione nell'array = codice allarme di FB_Alarms
 	#Allarmi[1] := #AL_Scostamento;

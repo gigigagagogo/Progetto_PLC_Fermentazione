@@ -56,6 +56,12 @@ VERSION : 0.1
 
 
 BEGIN
+	// PID della temperatura del mosto ad azione inversa: raffredda con il glicole.
+	// Ingressi: Abilita e Setpoint dalla sequenza, T_Misurata, modo manuale, MisuraNonValida.
+	// Uscite: UscitaValvola_pct e ComandoPompa del glicole, setpoint a rampa, saturazione ed emergenza.
+	// Rampa sul setpoint, anti-windup, passaggio MAN/AUTO senza salti, raffreddamento di emergenza.
+	// Chiamato dall'OB30 (istanza "PID_Temperatura").
+	
 	// tempo di campionamento
 	#dt := #TempoCampionamento_s * #ScalaTempo;
 	

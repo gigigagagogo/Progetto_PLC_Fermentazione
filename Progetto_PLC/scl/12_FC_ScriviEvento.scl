@@ -18,7 +18,10 @@ VERSION : 0.1
 
 
 BEGIN
-	// Scrive una riga nel registro eventi di DB_Alarms 
+	// Scrive una riga nel registro eventi di DB_Alarms (buffer circolare di 50 righe).
+	// Ingressi: codice allarme, tipo di evento, misure, setpoint, lotto e fase.
+	// Aggiorna anche UltimoEvento, Indice e NumeroEventi.
+	// Chiamata da FB_RegistroEventi e FB_DatiLotto.
 	
 	// leggo data e ora locali
 	#EsitoOrologio := RD_LOC_T(OUT => #Riga.DataOra);

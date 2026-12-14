@@ -18,10 +18,10 @@ BEGIN
 	           AND NOT "DB_Comandi".GuastoPompa,      // guasto: la pompa non gira
 	           ValvolaGlicole_pct := "DB_Process".AO.Valve_CoolingCmd,
 	           LievitoInoculato := "Sequenza".LievitoInoculato,   // il lievito è nel tino
-	           CaloreDistribuito := "DB_Comandi".CaloreExtra,    // perturbazione (test T2)
+	           CaloreDistribuito := "DB_Comandi".CaloreExtra,    // calore extra simulato (disturbo termico)
 	           ValvolaSfiatoAperta := "DB_Process"."DO".VentValveCmd
 	           AND NOT "DB_Comandi".GuastoValvolaSfiato, // guasto: sfiato bloccato chiuso
-	           MoltiplicatoreCO2 := "DB_Comandi".MoltiplicatoreCO2,           // test T3
+	           MoltiplicatoreCO2 := "DB_Comandi".MoltiplicatoreCO2,           // aumento simulato della produzione di CO2
 	           Reset := "DB_Comandi".ResetImpianto);
 	    
 	    // --- Sensori: le misure del tino vanno negli ingressi analogici ---

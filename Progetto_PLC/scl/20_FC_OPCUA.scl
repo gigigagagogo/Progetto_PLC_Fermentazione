@@ -3,11 +3,10 @@
 VERSION : 0.1
 
 BEGIN
-	// =====================================================================
-	// FC_OPCUA: interfaccia verso il server OPC UA
-	// A) processo -> DB_OPCUA  (gruppi in sola lettura)
-	// B) DB_OPCUA.Commands -> DB_Process.Cmd  (unico gruppo scrivibile)
-	// =====================================================================
+	// Interfaccia verso il server OPC UA.
+	// A) misure, setpoint, dati del lotto, stato e allarmi copiati in DB_OPCUA (gruppi in sola lettura).
+	// B) comandi di DB_OPCUA.Commands copiati in DB_Process.Cmd (unico gruppo scrivibile).
+	// Chiamata dall'OB30 come ultimo blocco del ciclo.
 	
 	REGION A. PROCESSO -> OPC UA (sola lettura)
 	    // --- Process: misure ---

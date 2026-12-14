@@ -81,6 +81,11 @@ VERSION : 0.1
 
 
 BEGIN
+	// Gestione dei 9 allarmi: rilevamento con ritardo, memoria, Riconosci e Reset.
+	// Ingressi: misure di temperatura e pressione, soglie di pressione, comandi e conferme degli attuatori.
+	// Uscite: singoli allarmi, AllarmeBloccante per la sequenza, AllarmeAttivo, CodiceAllarme, lampada e sirena.
+	// Chiamato dall'OB30 (istanza "Allarmi").
+	
 	// Riconosci e reset   
 	#fronteRiconosci(CLK := #Riconosci);
 	#fronteReset(CLK := #Reset);
