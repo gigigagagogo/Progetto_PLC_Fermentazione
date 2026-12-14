@@ -22,11 +22,11 @@ DATA_BLOCK "DB_Recipe"
 VERSION : 0.1
 NON_RETAIN
    VAR RETAIN
-      SelectedID : Int;
-      Recipes { S7_SetPoint := 'False'} : Array[0..1] of "typeRecipe";
+      SelectedID { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Int;
+      Recipes { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : Array[0..1] of "typeRecipe";
    END_VAR
    VAR 
-      Active : "typeRecipe";
+      Active { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : "typeRecipe";
    END_VAR
 
 

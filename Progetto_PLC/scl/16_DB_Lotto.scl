@@ -3,11 +3,11 @@
 VERSION : 0.1
 NON_RETAIN
    VAR RETAIN
-      LottoInCorso : Bool;
-      Corrente { S7_SetPoint := 'False'} : "typeRiepilogoLotto";
-      UltimoLotto : "typeRiepilogoLotto";
-      Campioni : Array[0..199] of "typeCampione";
-      IndiceCampione { S7_SetPoint := 'True'} : Int;
+      LottoInCorso { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      Corrente { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : "typeRiepilogoLotto";
+      UltimoLotto { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : "typeRiepilogoLotto";
+      Campioni { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Array[0..199] of "typeCampione";
+      IndiceCampione { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'True'} : Int;
    END_VAR
 
 

@@ -2,26 +2,26 @@
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
    VAR_INPUT 
-      P_Misurata : Real;
-      P_AperturaSfiato : Real := 0.3;
-      P_ChiusuraSfiato : Real := 0.2;
-      P_High : Real := 0.45;
-      P_HighHigh : Real := 0.6;
-      Isteresi : Real := 0.02;
-      MisuraNonValida : Bool;
+      P_Misurata { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      P_AperturaSfiato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.3;
+      P_ChiusuraSfiato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.2;
+      P_High { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.45;
+      P_HighHigh { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.6;
+      Isteresi { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.02;
+      MisuraNonValida { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
    END_VAR
 
    VAR_OUTPUT 
-      ComandoSfiato : Bool;
-      PressioneHigh : Bool;
-      PressioneHighHigh : Bool;
-      SfiatoForzato : Bool;
+      ComandoSfiato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      PressioneHigh { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      PressioneHighHigh { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      SfiatoForzato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
    END_VAR
 
    VAR 
-      memSfiato : Bool;
-      memHigh : Bool;
-      memHighHigh : Bool;
+      memSfiato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      memHigh { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      memHighHigh { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
    END_VAR
 
 

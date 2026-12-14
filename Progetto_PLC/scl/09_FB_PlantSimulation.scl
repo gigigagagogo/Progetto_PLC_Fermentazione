@@ -2,36 +2,36 @@
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
    VAR_INPUT 
-      T_Ambiente : Real := 22.0;
-      TempoCiclo_s : Real := 0.1;
-      TimeScale : Real := 100.0;
-      ValvolaCaricoAperta : Bool;
-      ValvolaScaricoAperta : Bool;
-      PompaGlicoleAccesa : Bool;
-      ValvolaGlicole_pct : Real;
-      T_GlicoleMandata : Real := -2.0;
-      LievitoInoculato : Bool;
-      CaloreDistribuito : Real := 0.0;
-      ValvolaSfiatoAperta : Bool;
-      MoltiplicatoreCO2 : Real := 1.0;
-      Reset : Bool;
+      T_Ambiente { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 22.0;
+      TempoCiclo_s { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.1;
+      TimeScale { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 100.0;
+      ValvolaCaricoAperta { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      ValvolaScaricoAperta { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      PompaGlicoleAccesa { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      ValvolaGlicole_pct { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      T_GlicoleMandata { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := -2.0;
+      LievitoInoculato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      CaloreDistribuito { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.0;
+      ValvolaSfiatoAperta { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      MoltiplicatoreCO2 { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 1.0;
+      Reset { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
    END_VAR
 
    VAR_OUTPUT 
-      T_Mosto : Real;
-      Livello_pct : Real;
-      T_Glicole : Real;
-      Densita : Real;
-      P_Tino : Real;
+      T_Mosto { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      Livello_pct { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      T_Glicole { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      Densita { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      P_Tino { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
    END_VAR
 
    VAR 
-      Initialized : Bool;
-      memT_Mosto : Real;
-      memLivello : Real;
-      memT_Glicole : Real;
-      memDensita : Real;
-      memP_Tino : Real;
+      Initialized { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      memT_Mosto { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memLivello { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memT_Glicole { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memDensita { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memP_Tino { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
    END_VAR
 
    VAR_TEMP 

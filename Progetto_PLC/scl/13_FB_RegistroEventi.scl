@@ -2,27 +2,27 @@
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
    VAR_INPUT 
-      AL_Scostamento : Bool;
-      AL_Sensore : Bool;
-      AL_TempFuoriLimite : Bool;
-      AL_PressioneHigh : Bool;
-      AL_PressioneHighHigh : Bool;
-      AL_PompaGlicole : Bool;
-      AL_ValvolaCarico : Bool;
-      AL_ValvolaSfiato : Bool;
-      AL_SensorePressione : Bool;
-      Riconosci : Bool;
-      CodiceAllarme : Int;
-      T_Mosto : Real;
-      P_Tino : Real;
-      Setpoint : Real;
-      BatchID : Int;
-      PhaseID : Int;
+      AL_Scostamento { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      AL_Sensore { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      AL_TempFuoriLimite { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      AL_PressioneHigh { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      AL_PressioneHighHigh { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      AL_PompaGlicole { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      AL_ValvolaCarico { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      AL_ValvolaSfiato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      AL_SensorePressione { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      Riconosci { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      CodiceAllarme { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Int;
+      T_Mosto { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      P_Tino { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      Setpoint { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      BatchID { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Int;
+      PhaseID { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Int;
    END_VAR
 
    VAR 
-      memPrecedente : Array[1..9] of Bool;
-      fronteRiconosci {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
+      memPrecedente { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Array[1..9] of Bool;
+      fronteRiconosci {InstructionName := 'R_TRIG'; LibVersion := '1.0'; ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : R_TRIG;
    END_VAR
 
    VAR_TEMP 

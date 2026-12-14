@@ -2,41 +2,41 @@
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
    VAR_INPUT 
-      Abilita : Bool;
-      T_Misurata : Real;
-      Setpoint : Real;
-      Kp : Real := 20.0;
-      Ti_s : Real := 600.0;
-      TempoCampionamento_s : Real := 0.1;
-      ScalaTempo : Real := 100.0;
-      Td_s : Real := 0.0;
-      Manuale : Bool;
-      ValoreManuale_pct : Real;
-      RampaMax_CxOra : Real := 1.0;
-      MisuraNonValida : Bool;
-      T_Emergenza : Real := 30.0;
-      IsteresiEmergenza : Real := 1.0;
-      ComandoPompaManuale : Bool;
+      Abilita { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      T_Misurata { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      Setpoint { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      Kp { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 20.0;
+      Ti_s { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 600.0;
+      TempoCampionamento_s { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.1;
+      ScalaTempo { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 100.0;
+      Td_s { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.0;
+      Manuale { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      ValoreManuale_pct { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      RampaMax_CxOra { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 1.0;
+      MisuraNonValida { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      T_Emergenza { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 30.0;
+      IsteresiEmergenza { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 1.0;
+      ComandoPompaManuale { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
    END_VAR
 
    VAR_OUTPUT 
-      UscitaValvola_pct : Real;
-      Errore : Real;
-      InSaturazione : Bool;
-      SetPointAttuale : Real;
-      ComandoPompa : Bool;
-      EmergenzaRaffreddamento : Bool;
-      ControlloSospeso : Bool;
+      UscitaValvola_pct { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      Errore { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      InSaturazione { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      SetPointAttuale { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      ComandoPompa { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      EmergenzaRaffreddamento { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      ControlloSospeso { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
    END_VAR
 
    VAR 
-      memIntegrale : Real;
-      memT_Precedente : Real;
-      memTermineD : Real;
-      memUscitaManuale : Real;
-      memValoreManualePrecedente : Real;
-      memSetpointRampa : Real;
-      memEmergenza : Bool;
+      memIntegrale { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memT_Precedente { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memTermineD { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memUscitaManuale { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memValoreManualePrecedente { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memSetpointRampa { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memEmergenza { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
    END_VAR
 
    VAR_TEMP 

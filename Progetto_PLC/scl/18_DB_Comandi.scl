@@ -3,18 +3,18 @@
 VERSION : 0.1
 NON_RETAIN
    VAR 
-      ScalaTempo : Real;
-      T_Ambiente : Real;
-      CaloreExtra : Real;
-      MoltiplicatoreCO2 : Real;
-      ResetImpianto : Bool;
-      GuastoPompa : Bool;
-      GuastoValvolaSfiato : Bool;
-      GuastoSensoreT : Bool;
-      ValoreGuastoT : Real;
-      GuastoSensoreP : Bool;
-      ValoreGuastoP : Real;
-      T_Sicurezza : Real;
+      ScalaTempo { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      T_Ambiente { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      CaloreExtra { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      MoltiplicatoreCO2 { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      ResetImpianto { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      GuastoPompa { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      GuastoValvolaSfiato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      GuastoSensoreT { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      ValoreGuastoT { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      GuastoSensoreP { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      ValoreGuastoP { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      T_Sicurezza { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
    END_VAR
 
 

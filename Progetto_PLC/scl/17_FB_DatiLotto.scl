@@ -2,29 +2,29 @@
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
    VAR_INPUT 
-      LottoInCorso : Bool;
-      BatchID : Int;
-      RecipeID : Int;
-      T_Mosto : Real;
-      P_tino : Real;
-      Setpoint : Real;
-      PhaseID : Int;
-      IntervalloCampionamento_min : Real := 60.0;
-      TempoCampionamento_s : Real := 0.1;
-      ScalaTempo : Real := 100.0;
-      AllarmeAttivo : Bool;
-      MisuraT_NonValida : Bool;
-      MisuraP_NonValida : Bool;
+      LottoInCorso { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      BatchID { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Int;
+      RecipeID { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Int;
+      T_Mosto { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      P_tino { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      Setpoint { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      PhaseID { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Int;
+      IntervalloCampionamento_min { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 60.0;
+      TempoCampionamento_s { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.1;
+      ScalaTempo { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 100.0;
+      AllarmeAttivo { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      MisuraT_NonValida { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
+      MisuraP_NonValida { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
    END_VAR
 
    VAR 
-      fronteInizio {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
-      fronteFine {InstructionName := 'F_TRIG'; LibVersion := '1.0'} : F_TRIG;
-      memTempoLotto_s { S7_SetPoint := 'True'} : Real;
-      memTempoDaUltimoCampione_s : Real;
-      memNumeroValoriT : DInt;
-      fronteAllarme {InstructionName := 'R_TRIG'; LibVersion := '1.0'; S7_SetPoint := 'False'} : R_TRIG;
-      memFasePrecedente { S7_SetPoint := 'True'} : Int;
+      fronteInizio {InstructionName := 'R_TRIG'; LibVersion := '1.0'; ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : R_TRIG;
+      fronteFine {InstructionName := 'F_TRIG'; LibVersion := '1.0'; ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : F_TRIG;
+      memTempoLotto_s { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'True'} : Real;
+      memTempoDaUltimoCampione_s { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
+      memNumeroValoriT { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : DInt;
+      fronteAllarme {InstructionName := 'R_TRIG'; LibVersion := '1.0'; ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : R_TRIG;
+      memFasePrecedente { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'True'} : Int;
    END_VAR
 
    VAR_TEMP 
