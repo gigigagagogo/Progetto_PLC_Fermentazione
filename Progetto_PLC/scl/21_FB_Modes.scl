@@ -80,6 +80,13 @@ BEGIN
 	END_CASE;
 	
 	// 3. Interblocchi (in ogni modalita')
+	// carico e scarico richiesti insieme non hanno senso: chiudo entrambi
+	// (controllo fatto per primo, cosi' nessuna delle due valvole si apre nemmeno per un ciclo)
+	IF #Inlet AND #Outlet THEN
+	    #Inlet := FALSE;
+	    #Outlet := FALSE;
+	END_IF;
+	
 	// serbatoio pieno: niente carico
 	IF "DB_Process".AI.Level >= #LIV_ALTO THEN
 	    #Inlet := FALSE;
@@ -88,12 +95,6 @@ BEGIN
 	// carico solo se la linea del mosto e' pronta (come lo scarico con Consenso_Trasferimento)
 	IF NOT "DB_Process".DI.Consenso_Carico THEN
 	    #Inlet := FALSE;
-	END_IF;
-	
-	// carico e scarico insieme non hanno senso: chiudo entrambi
-	IF #Inlet AND #Outlet THEN
-	    #Inlet := FALSE;
-	    #Outlet := FALSE;
 	END_IF;
 	
 	// scarico solo se la destinazione e' pronta
