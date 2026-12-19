@@ -856,13 +856,13 @@ BEGIN
 	    #CodiceAllarme := 0;        // nessun allarme
 	END_IF;
 	
-	
-	// Lampeggio: TON che si riavvia da solo ogni 500 ms,
-	// a ogni scatto inverto memLampeggio (acceso/spento)
-	#tonLampeggio(IN := NOT #tonLampeggio.Q,
+	// Lampeggio: TON da 500 ms; a ogni scatto inverto memLampeggio e riarmo il TON con IN = FALSE
+	#tonLampeggio(IN := TRUE,       // IN := NOT .Q non va: sulla S7-1500 leggere .Q aggiorna il timer
 	              PT := T#500ms);
 	IF #tonLampeggio.Q THEN
 	    #memLampeggio := NOT #memLampeggio;
+	    #tonLampeggio(IN := FALSE,
+	                  PT := T#500ms);
 	END_IF;
 	
 	// Lampada: spenta se non ci sono allarmi,

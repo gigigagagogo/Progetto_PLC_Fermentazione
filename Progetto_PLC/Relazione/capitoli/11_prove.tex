@@ -1,6 +1,7 @@
 \section{Prove di accettazione}\label{sec:prove}
 
 Tutte le sette prove sono state eseguite il 14/12/2026 sul progetto finale, senza modifiche al codice durante le prove.
+Dopo le prove è stata fatta una sola correzione, al lampeggio della lampada di allarme in \tg{FB_Alarms} (sezione~\ref{sec:segnalazioni}); la correzione è stata verificata con una prova dedicata il 19/12/2026 (sezione~\ref{sec:t4-lampada}).
 L'ambiente è lo stesso per tutte:
 \begin{itemize}
 \item CPU 1512C-1 PN (6ES7 512-1CK01-0AB0, firmware V2.8) simulata con S7-PLCSIM Advanced V3.0;
@@ -317,6 +318,57 @@ Nella T4b il lotto interrotto non viene scaricato: il tino resta al 48,5\,\% e l
 \caption{T4b: ERRORE con codice 40, livello fermo al 48,5\,\%}
 \end{subfigure}
 \caption{Prova T4, tabella di controllo}
+\end{figure}
+
+% ---------------------------------------------------------------- T4 lampada
+\FloatBarrier
+\subsection{Verifica della lampada dopo la correzione}\label{sec:t4-lampada}
+
+Nella T4 la lampada non era tra i segnali del Trace.
+Nelle tabelle di controllo della T4 (figura precedente), con l'allarme 6 nuovo, \tg{Allarmi.Sirena} è TRUE e \tg{Allarmi.Lampada} è FALSE: la lampada non lampeggiava.
+La causa e la correzione sono nella sezione~\ref{sec:segnalazioni}.
+La modifica riguarda solo il codice di \tg{FB_Alarms}: l'interfaccia non cambia e il blocco è stato caricato senza reinizializzazione.
+\tg{Allarmi.Lampada} è usata solo nell'OB30 per scrivere \tg{DO.AlarmLamp}, quindi le altre prove non sono state ripetute.
+
+La prova è stata eseguita il 19/12/2026 sull'istanza ``Fermentatore'', con lo stesso ambiente delle altre prove.
+Il Trace registra nell'OB30 a ogni ciclo la fase, i codici, il guasto e la conferma della pompa, ACK, Reset, sirena e lampada, con le uscite \tg{DO.AlarmLamp} e \tg{DO.AlarmHorn}.
+La registrazione parte con l'allarme 6 di una prova precedente ancora attivo e non riconosciuto, poi ripete il guasto della pompa in FERM.
+
+\begin{table}[!htbp]
+\centering
+\caption{Verifica della lampada: passi e risultati}
+\small
+\begin{tabularx}{\textwidth}{L{1.4cm}L{3.6cm}Y L{0.9cm}}
+\toprule
+t [s] & Stimolo & Osservato & Esito \\
+\midrule
+0,0 & allarme 6 attivo e non riconosciuto, ERRORE con codice 20 & sirena accesa, lampada lampeggiante & OK \\
+17,9 & ACK & sirena spenta e lampada fissa a 18,0\,s & OK \\
+41,3 & riparazione & conferma tornata, allarme ancora memorizzato, lampada fissa & OK \\
+46,5 & Reset & \tg{CodiceAllarme} 0 e lampada spenta a 46,6\,s, STANDBY a 46,7\,s & OK \\
+70,2--85,2 & Start, inoculo & CARICO, poi FERM & -- \\
+102,1 & \tg{GuastoPompa} TRUE in FERM & allarme 6 a 107,1\,s, ERRORE con codice 20, sirena accesa, lampada lampeggiante dalla prima accensione a 107,4\,s & OK \\
+133,4 & ACK & sirena spenta e lampada fissa a 133,5\,s & OK \\
+140,8 & riparazione & conferma tornata & OK \\
+146,0 & Reset & \tg{CodiceAllarme} 0 e lampada spenta a 146,1\,s, STANDBY a 146,2\,s & OK \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Nei due tratti di lampeggio ci sono 72 semiperiodi completi: 70 durano 0,6\,s e 2 durano 0,7\,s, quindi il periodo è 1,2\,s.
+In tutti i 1760 campioni \tg{DO.AlarmLamp} è uguale a \tg{Allarmi.Lampada} e \tg{DO.AlarmHorn} è uguale a \tg{Allarmi.Sirena}.
+Il ritardo dell'allarme 6 è 5,0\,s, come nella T4.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{T4_lampada.pdf}
+\caption{Verifica della lampada: fase, codici di allarme ed errore, stimoli, sirena, lampada e uscita della lampada}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{T4_lampada_dettaglio.pdf}
+\caption{Verifica della lampada, dettaglio dell'ACK: la lampada lampeggia fino all'ACK, poi resta fissa e la sirena si spegne}
 \end{figure}
 
 % ---------------------------------------------------------------- T5

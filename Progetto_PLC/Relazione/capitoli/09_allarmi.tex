@@ -29,15 +29,30 @@ Il codice in tabella è anche l'ordine di priorità: \tg{CodiceAllarme} mostra i
 I ritardi sono in tempo reale del PLC, non scalati.
 Soglie e ritardi sono parametri d'ingresso di \tg{FB_Alarms} con i valori della tabella come default: si cambiano nel DB di istanza \tg{Allarmi} senza modificare il codice. La soglia di 30\,°C arriva da \tg{DB_Comandi.T_Sicurezza}, la stessa usata dal PID.
 
-\subsection{ACK, Reset e segnalazioni}
+\subsection{ACK, Reset e segnalazioni}\label{sec:segnalazioni}
 
 \begin{itemize}
-\item Lampada: fissa con allarmi già visti, lampeggiante (500\,ms) con un allarme nuovo non riconosciuto.
+\item Lampada: fissa con allarmi già visti, lampeggiante con un allarme nuovo non riconosciuto (0,6\,s accesa e 0,6\,s spenta).
 \item Sirena: suona finché c'è un allarme nuovo non riconosciuto.
 \item ACK: spegne la sirena e rende fissa la lampada.
 \item Reset: vale anche come ACK e cancella gli allarmi la cui causa è sparita.
 Con lo stesso Reset la sequenza torna da ERRORE a STANDBY (sezione~\ref{sec:sequenza-reset}).
 \end{itemize}
+
+Il lampeggio usa un TON da 500\,ms: quando scade, \tg{memLampeggio} si inverte e il timer viene riarmato con una seconda chiamata con \tg{IN} = FALSE.
+\begin{lstlisting}
+#tonLampeggio(IN := TRUE, PT := T#500ms);
+IF #tonLampeggio.Q THEN
+    #memLampeggio := NOT #memLampeggio;
+    #tonLampeggio(IN := FALSE, PT := T#500ms);
+END_IF;
+#Lampada := #AllarmeAttivo AND (#memLampeggio OR NOT #memNuovoAllarme);
+\end{lstlisting}
+Il riarmo costa un ciclo dell'OB30, quindi ogni stato dura 0,6\,s invece di 0,5\,s.
+La prima versione usava un timer che si riavviava da solo, con \tg{IN} calcolato dalla sua stessa uscita (\tg{NOT tonLampeggio.Q}).
+Sulla S7-1500 l'uscita \tg{Q} di un timer IEC si aggiorna anche quando viene letta: nel ciclo in cui il tempo scadeva, la lettura per calcolare \tg{IN} trovava \tg{Q} = TRUE, la chiamata con \tg{IN} = FALSE azzerava il timer e l'\tg{IF} trovava \tg{Q} = FALSE.
+\tg{memLampeggio} non cambiava mai: con un allarme nuovo la lampada restava spenta (con la sirena accesa) e si accendeva fissa solo dopo l'ACK.
+Il difetto è stato trovato dopo le prove T1--T7 ed è stato corretto il 19/12/2026; la verifica è nella sezione~\ref{sec:t4-lampada}.
 
 \subsection{Registro eventi (\texorpdfstring{\texttt{DB\_Alarms}}{DB\_Alarms})}
 

@@ -227,6 +227,35 @@ def t4():
     salva(fig, a, "T4_grafico.pdf")
 
 
+def t4_lampada():
+    """Verifica della lampada dopo la correzione del lampeggio (19/12/2026)."""
+    t, s = leggi(PROVE / "T4_lampada/T4_lampada.csv")
+    fig, a = figura(4, [1, 1, 1, 1.4])
+    gradino(a[0], t, s["Seq.PhaseID"], color=BLU, label="PhaseID")
+    a[0].set_ylabel("fase")
+    gradino(a[1], t, s["CodiceAllarme"], color=ARANCIO, label="CodiceAllarme")
+    gradino(a[1], t, [v / 10 for v in s["ErrorCode"]], color=ROSSO, label="ErrorCode / 10")
+    a[1].set_ylabel("codici")
+    digitali(a[2], t, [("GuastoPompa", s["GuastoPompa"], ROSSO),
+        ("CoolingPump_Fbk", s["CoolingPump_Fbk"], VERDE),
+        ("Ack", s["Ack"], BLU), ("Reset", s["Reset"], GRIGIO)])
+    a[2].set_ylabel("stimoli")
+    digitali(a[3], t, [("Sirena", s["Sirena"], ARANCIO),
+        ("Lampada", s["Lampada"], VIOLA),
+        ("DO.AlarmLamp", s["DO.AlarmLamp"], BLU, "--")])
+    a[3].set_ylabel("segnalazioni")
+    salva(fig, a, "T4_lampada.pdf")
+
+    # dettaglio: lampeggio, poi ACK a 17,9 s e lampada fissa
+    i = [k for k, x in enumerate(t) if 12.0 <= x <= 24.0]
+    tt = [t[k] for k in i]
+    fig, a = figura(1, alto=1.6)
+    digitali(a[0], tt, [("Ack", [s["Ack"][k] for k in i], BLU),
+        ("Sirena", [s["Sirena"][k] for k in i], ARANCIO),
+        ("Lampada", [s["Lampada"][k] for k in i], VIOLA)])
+    salva(fig, a, "T4_lampada_dettaglio.pdf")
+
+
 # ---------------------------------------------------------------- T5
 def t5():
     t, s = leggi(PROVE / "T5/T5_trace.csv")
@@ -326,6 +355,10 @@ def t7():
 
 
 if __name__ == "__main__":
+    import sys
     OUT.mkdir(exist_ok=True)
-    for f in (t1, t2, t3, t4, t5, t6, t7):
-        f()
+    tutte = (t1, t2, t3, t4, t4_lampada, t5, t6, t7)
+    scelte = sys.argv[1:]          # per esempio: python -I strumenti/grafici.py t4_lampada
+    for f in tutte:
+        if not scelte or f.__name__ in scelte:
+            f()
