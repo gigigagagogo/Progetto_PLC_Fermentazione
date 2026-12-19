@@ -129,7 +129,7 @@ BEGIN
    Recipes[1].SP_Finale := 15.0;
    Recipes[1].Durata_Finale := 172800.0;
    Recipes[1].RampaMax := 1.0;
-   Recipes[1].Timeout_Carico := 43200.0;   // 12 h: la rampa di 1 °C/h da 20-22 °C alla finestra di inoculo 8-12 °C richiede 8-10 h
+   Recipes[1].Timeout_Carico := 43200.0;
 
 END_DATA_BLOCK
 
@@ -236,6 +236,12 @@ VERSION : 0.1
 
 
 BEGIN
+	// =====================================================================
+	// FASI (valore di DB_Process.Seq.PhaseID):
+	//   0 STANDBY - 1 CARICO - 2 FERM - 3 FINALE - 4 FINE - 5 ERRORE
+	// dt = 10 s di processo per ciclo (OB30 ogni 100 ms, ScalaTempo 100)
+	// =====================================================================
+	
 	// Sequenza del lotto: STANDBY, CARICO, FERMENTAZIONE, FINALE, FINE, ERRORE.
 	// Ingressi: Start, Reset, Stop e ModoAuto, AllarmeBloccante da FB_Alarms, dt in s di processo.
 	// Uscite: PID_Enable e SP_target per il PID, richieste delle valvole di carico e scarico per FB_Modes.
@@ -243,6 +249,7 @@ BEGIN
 	// Chiamato dall'OB30 (istanza "Sequenza").
 	
 	// fronte di salita di START: un clic = un avvio
+	// (stesso principio per inoculo e Reset: .Q vale TRUE per un solo ciclo)
 	#StartEdge(CLK := #Start);
 	#InoculoEdge(CLK := "DB_Process".DI.InoculoRichiesta);
 	#ResetEdge(CLK := #Reset);
@@ -257,12 +264,18 @@ BEGIN
 	END_IF;
 	
 	// STOP dall'operatore: arresto controllato, il lotto si interrompe
+	// sta prima del CASE: vale in ogni fase del lotto e ha la priorita'
 	IF #Stop AND #State <> #PH_STANDBY AND #State <> #PH_ERRORE THEN
 	    "DB_Process".Seq.ErrorCode := 99;            // arresto da operatore
 	    #State := #PH_ERRORE;
 	END_IF;
 	
 	CASE #State OF
+	        // -----------------------------------------------------------------
+	        // FASE 0 - STANDBY: impianto fermo, nessun lotto.
+	        // Controlla ricetta e consensi: NotReadyCode dice cosa manca.
+	        // Se e' tutto pronto, sul fronte di Start copia la ricetta in Active e passa a CARICO.
+	        // -----------------------------------------------------------------
 	    #PH_STANDBY:  // controllo se tutto e' in regola per partire
 	        // --- 1. controllo ricetta ---
 	        #RecipeOk := FALSE;
@@ -298,6 +311,7 @@ BEGIN
 	        #DisponibileTrasferimento := FALSE;
 	        
 	        IF #ProcessReady AND #StartEdge.Q THEN
+	            // da qui il lotto usa solo Active: cambiare Recipes durante il lotto non ha effetto
 	            "DB_Recipe".Active := "DB_Recipe".Recipes["DB_Recipe".SelectedID];
 	            "DB_Process".Seq.RecipeID := "DB_Recipe".SelectedID;
 	            "DB_Process".Seq.RecipeState := 2;        // in esecuzione
@@ -310,6 +324,12 @@ BEGIN
 	            #State := #PH_CARICO;
 	        END_IF;
 	        
+	        // -----------------------------------------------------------------
+	        // FASE 1 - CARICO: riempie il tino fino a Level_Min (80 %) e porta il mosto a SP_Inoculo.
+	        // La valvola e' solo una richiesta: la apre FB_Modes, se c'e' Consenso_Carico.
+	        // Passa a FERM solo con il comando di inoculo e T nella finestra (ALE 18-22 °C).
+	        // Errori: 10 = allarme bloccante, 11 = timeout di carico.
+	        // -----------------------------------------------------------------
 	    #PH_CARICO:
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Inoculo;
@@ -324,6 +344,7 @@ BEGIN
 	            #Req_InletValve := TRUE;
 	        END_IF;
 	        
+	        // inoculo possibile solo a tino pieno, T nella finestra, senza allarmi, in AUTO
 	        #InoculoAbilitato := #CaricoFatto
 	        AND "DB_Process".AI.T_Fermenter >= "DB_Recipe".Active.T_InoculoMin
 	        AND "DB_Process".AI.T_Fermenter <= "DB_Recipe".Active.T_InoculoMax
@@ -352,6 +373,10 @@ BEGIN
 	            END_IF;
 	        END_IF;
 	        
+	        // -----------------------------------------------------------------
+	        // FASE 2 - FERMENTAZIONE: il PID tiene SP_Ferm (ALE 20 °C) per Durata_Ferm.
+	        // Errore: 20 = allarme bloccante. Finita la durata passa a FINALE.
+	        // -----------------------------------------------------------------
 	    #PH_FERM:
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Ferm;
@@ -364,10 +389,16 @@ BEGIN
 	            #State := #PH_FINALE;
 	        END_IF;
 	        
+	        // -----------------------------------------------------------------
+	        // FASE 3 - FINALE: raffredda fino a SP_Finale (ALE 16 °C) con la rampa.
+	        // Durata_Finale conta solo da quando T e' entro 0,5 °C dal setpoint.
+	        // Errori: 30 = allarme bloccante, 31 = setpoint non raggiunto entro TimeoutRampa.
+	        // -----------------------------------------------------------------
 	    #PH_FINALE:
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Finale;
 	        
+	        // tempo massimo: doppio della rampa teorica + 1 h (ALE: 4 h * 2 + 1 h = 9 h)
 	        #TimeoutRampa := ABS("DB_Recipe".Active.SP_Finale - "DB_Recipe".Active.SP_Ferm)
 	        / "DB_Recipe".Active.RampaMax * 3600.0 * 2.0 + 3600.0;
 	        
@@ -390,6 +421,11 @@ BEGIN
 	            #State := #PH_FINE;
 	        END_IF;
 	        
+	        // -----------------------------------------------------------------
+	        // FASE 4 - FINE: birra pronta, il mosto resta a SP_Finale.
+	        // Lo scarico si apre solo con Consenso_Trasferimento; a tino vuoto torna in STANDBY.
+	        // Errore: 40 = allarme bloccante (scarico chiuso, il lotto resta nel tino).
+	        // -----------------------------------------------------------------
 	    #PH_FINE:
 	        #PID_Enable := TRUE;
 	        #SP_target := "DB_Recipe".Active.SP_Finale;
@@ -413,6 +449,11 @@ BEGIN
 	            "DB_Process".Seq.RecipeState := 3;
 	        END_IF;
 	        
+	        // -----------------------------------------------------------------
+	        // FASE 5 - ERRORE: lotto fermo, niente carico, scarico o inoculo.
+	        // Il PID resta acceso per tenere il mosto in temperatura.
+	        // Si esce solo con Reset e solo senza allarmi bloccanti.
+	        // -----------------------------------------------------------------
 	    #PH_ERRORE:
 	        #Req_InletValve := FALSE;
 	        #InoculoAbilitato := FALSE;
@@ -459,6 +500,7 @@ BEGIN
 	#LottoInCorso := (#State <> #PH_STANDBY);
 	
 	// il lievito resta nel serbatoio finche' il serbatoio non viene svuotato
+	// (LievitoInoculato va alla simulazione del tino: con il lievito il mosto produce calore e CO2)
 	IF "DB_Process".AI.Level <= #LIV_VUOTO THEN
 	    #memLievito := FALSE;
 	END_IF;
@@ -546,13 +588,13 @@ VERSION : 0.1
       SP_Temperatura { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
       ControlloScostamento { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
       ScostamentoMax { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 2.0;
-      RitardoTemperatura { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#30s;
+      RitardoTemperatura { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#30S;
       T_MaxAssoluta { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 30.0;
       T_MinAssoluta { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 0.0;
       T_SensoreMin { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := -20.0;
       T_SensoreMax { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 100.0;
-      RitardoLimite { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#10s;
-      RitardoSensore { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#2s;
+      RitardoLimite { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#10S;
+      RitardoSensore { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#2S;
       PressioneHigh { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
       PressioneHighHigh { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
       ComandoPompaGlicole { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
@@ -561,13 +603,13 @@ VERSION : 0.1
       ConfermaValvolaCarico { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
       ComandoValvolaSfiato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
       ConfermaValvolaSfiato { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
-      RitardoConferma { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#5s;
+      RitardoConferma { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#5S;
       Riconosci { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
       Reset { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;
       P_Tino { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real;
       P_SensoreMin { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := -0.5;
       P_SensoreMax { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Real := 3.0;
-      RitardoPressione { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#60s;
+      RitardoPressione { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Time := T#1M;
    END_VAR
 
    VAR_OUTPUT 
@@ -651,7 +693,7 @@ BEGIN
 	    IF NOT #tonSensorePressione.Q THEN
 	        #memSensorePressione := FALSE;
 	    END_IF;
-	    IF NOT #tonPressioneHigh.Q THEN          
+	    IF NOT #tonPressioneHigh.Q THEN
 	        #memPressioneHigh := FALSE;
 	    END_IF;
 	    IF NOT #PressioneHighHigh THEN
@@ -786,8 +828,8 @@ BEGIN
 	OR #memPompaGlicole OR #memValvolaSfiato;
 	#CiSonoAvvisi := #memScostamento OR #memPressioneHigh OR #memValvolaCarico;
 	
-	#AllarmeBloccante := #CiSonoBloccanti;                  
-	#AllarmeAttivo := #CiSonoBloccanti OR #CiSonoAvvisi;    
+	#AllarmeBloccante := #CiSonoBloccanti;
+	#AllarmeAttivo := #CiSonoBloccanti OR #CiSonoAvvisi;
 	
 	
 	// Codice allarme: mostro il più grave.
@@ -897,6 +939,8 @@ BEGIN
 	// Uscite: misure simulate, che l'OB30 copia negli ingressi analogici di DB_Process.
 	// Chiamato dall'OB30 (istanza "Tino") al posto dell'impianto reale.
 	
+	
+	// Se il sistema e' stato messo in Reset o non e' ancora inizializzato, importare settings di default
 	IF NOT #Initialized OR #Reset THEN
 	    #memT_Mosto := 20.0;
 	    #memLivello := 0.0;
@@ -908,7 +952,6 @@ BEGIN
 	
 	// Scalatura del tempo reale in quello simulato
 	#StepTime := LIMIT(MN := 0.0, IN := #TempoCiclo_s * #TimeScale, MX := 60.0);
-	
 	
 	// Livello nel tino
 	IF #ValvolaCaricoAperta THEN
@@ -923,7 +966,7 @@ BEGIN
 	
 	#memLivello := LIMIT(MN := 0.0, IN := #memLivello, MX := #LIV_MAX);
 	
-	// Scarico: l'ultimo fondo esce tutto, il tino resta vuoto davvero
+	// Se il livello nel serbatoio e' sotto a LIV_FONDO (1.0) allora resettiamo il livello a 0 per evitare blocchi
 	IF #ValvolaScaricoAperta AND #memLivello <= #LIV_FONDO THEN
 	    #memLivello := 0.0;
 	END_IF;
@@ -1538,7 +1581,7 @@ BEGIN
 	                      BatchID := "DB_Lotto".Corrente.BatchID,
 	                      PhaseID := #PhaseID);
 	END_IF;
-	    
+	
 	
 END_FUNCTION_BLOCK
 
@@ -1778,7 +1821,6 @@ NON_RETAIN
 BEGIN
    ScalaTempo := 100.0;
    T_Ambiente := 22.0;
-   CaloreExtra := 0.0;
    MoltiplicatoreCO2 := 1.0;
    ValoreGuastoT := 150.0;
    ValoreGuastoP := 5.0;
