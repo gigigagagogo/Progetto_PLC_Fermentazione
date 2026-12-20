@@ -1,9 +1,0 @@
-# file di compilazione LaTeX
-*.aux
-*.log
-*.out
-*.toc
-*.fls
-*.fdb_latexmk
-*.synctex.gz
-build.log

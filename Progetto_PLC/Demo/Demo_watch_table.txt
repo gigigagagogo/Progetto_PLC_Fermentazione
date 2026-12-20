@@ -1,0 +1,36 @@
+		"DB_OPCUA".Commands.ReqAuto		Bool	FALSE	FALSE	True			
+		"DB_OPCUA".Commands.Start		Bool	FALSE	FALSE	True			
+		"DB_OPCUA".Commands.Stop		Bool	FALSE		False			
+		"DB_OPCUA".Commands.Ack		Bool	FALSE	FALSE	True			
+		"DB_OPCUA".Commands.Reset		Bool	FALSE	FALSE	True			
+		"DB_Process".DI.Consenso_Serbatoio		Bool	TRUE	TRUE	True			
+		"DB_Process".DI.Consenso_Carico		Bool	TRUE	TRUE	True			
+		"DB_Process".DI.Consenso_Trasferimento		Bool	FALSE		False			
+		"DB_Process".DI.InoculoRichiesta		Bool	FALSE	FALSE	True			
+		"DB_Comandi".GuastoPompa		Bool	FALSE	FALSE	True			
+		"DB_Comandi".MoltiplicatoreCO2		Floating-point number	1.0		False			
+		"DB_Comandi".ResetImpianto		Bool	FALSE	FALSE	True			
+		"DB_Recipe".Recipes[0].Durata_Ferm		Floating-point number	345600.0		False			
+		"DB_Recipe".Recipes[0].Durata_Finale		Floating-point number	86400.0		False			
+		"DB_Process".Seq.Mode		DEC+/-	1		False			
+		"DB_Process".Seq.PhaseID		DEC+/-	0		False			
+		"Sequenza".NotReadyCode		DEC+/-	0		False			
+		"DB_Process".Seq.ErrorCode		DEC+/-	20		False			
+		"DB_Process".Seq.PhaseProgress		Floating-point number	0.0		False			
+		"Sequenza".InoculoAbilitato		Bool	FALSE		False			
+		"DB_Process".AI.Level		Floating-point number	80.0		False			
+		"DB_Process".AI.T_Fermenter		Floating-point number	22.05169		False			
+		"PID_Temperatura".SetPointAttuale		Floating-point number	22.05169		False			
+		"DB_Process".AO.Valve_CoolingCmd		Floating-point number	0.0		False			
+		"DB_Process".DO.InletValveCmd		Bool	FALSE		False			
+		"DB_Process".DO.OutletValveCmd		Bool	FALSE		False			
+		"DB_Process".DO.CoolingPumpCmd		Bool	FALSE		False			
+		"DB_Process".DI.CoolingPump_Fbk		Bool	FALSE		False			
+		"DB_Process".AI.P_Fermenter		Floating-point number	0.272855		False			
+		"DB_Process".DO.VentValveCmd		Bool	FALSE		False			
+		"Pressione".SfiatoForzato		Bool	FALSE		False			
+		"Allarmi".CodiceAllarme		DEC+/-	0		False			
+		"Allarmi".AL_PompaGlicole		Bool	FALSE		False			
+		"Allarmi".Sirena		Bool	FALSE		False			
+		"Allarmi".Lampada		Bool	FALSE		False			
+										

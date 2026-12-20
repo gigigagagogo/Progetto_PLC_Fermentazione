@@ -66,4 +66,4 @@ Superata: con un allarme nuovo la lampada lampeggia, dopo l'ACK resta fissa, dop
 - `T4_lampada.csv` – misura esportata da TIA (Traces → Measurements → T4_lampada)
 - `T4_lampada.ttrecx` – stessa misura, formato TIA
 - `T4_lampada_trace.png` – diagramma del Trace in TIA
-- Grafici della relazione: `Relazione/figure/T4_lampada.pdf`, `Relazione/figure/T4_lampada_dettaglio.pdf`
+- Grafici: nella relazione (`Relazione/main.pdf`, sezione 11.5)

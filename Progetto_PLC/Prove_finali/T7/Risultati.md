@@ -5,7 +5,7 @@
 **Ambiente:**
 - S7-PLCSIM Advanced V3.0, istanza „Fermentatore" (192.168.0.1) in RUN, CPU 1512C-1 PN;
 - programma finale, nessuna modifica al codice;
-- server OPC UA della CPU configurato come in Relazione_T7: la configurazione non è stata modificata e la verifica di coerenza non è stata ripetuta.
+- server OPC UA della CPU configurato come nella relazione (`Relazione/main.pdf`, sezione 10): la configurazione non è stata modificata e la verifica di coerenza non è stata ripetuta.
 
 **Client:** script Python `t7_client.py` (libreria asyncua).
 - Endpoint `opc.tcp://192.168.0.1:4840`, policy None, utente anonimo.
